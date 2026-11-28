@@ -138,6 +138,40 @@ export interface TextCutResolution {
   source: 'stored' | 'rule' | 'disabled' | 'none';
 }
 
+// ============================================================================
+// Zertifikate und formale Abschlüsse (Profil) – einzige Quelle für Nachweise
+// im Matching; nie aus Skills ableiten.
+// ============================================================================
+
+export type QualificationKind = 'certificate' | 'degree';
+/** present = vorhanden, in_progress = in Vorbereitung (zählt als nicht vorhanden) */
+export type QualificationStatus = 'present' | 'in_progress';
+
+export interface Qualification {
+  id: number;
+  kind: QualificationKind;
+  name: string;
+  status: QualificationStatus;
+}
+
+export interface QualificationInput {
+  kind: QualificationKind;
+  name: string;
+  status: QualificationStatus;
+}
+
+/** Von der Stelle gefordertes Zertifikat/Abschluss, das im Profil nicht vorhanden ist */
+export interface MissingQualification {
+  name: string;
+  kind: QualificationKind;
+  /** Pflicht laut Anzeige (keine Alternative, keine Öffnungsklausel) */
+  mandatory: boolean;
+  /** Im Profil als "in Vorbereitung" eingetragen (vom Code gesetzt, nicht von der KI) */
+  inPreparation: boolean;
+  /** Wortlaut der Anforderung aus der Anzeige (für die Prüfung auf Öffnungsklauseln und zur Anzeige) */
+  requirement?: string;
+}
+
 /** Ergebnis der Bulk-Status-Änderung */
 export interface BulkStatusUpdateResult {
   updated: number;

@@ -58,10 +58,11 @@ import {
   ExpandMore as ExpandMoreIcon,
   Download as DownloadIcon,
   PictureAsPdf as PdfIcon,
-  Code as MarkdownIcon
+  Code as MarkdownIcon,
+  WarningAmber as WarningIcon
 } from '@mui/icons-material';
 import { useJobStore } from '../store/jobStore';
-import type { JobStatus } from '../../shared/types';
+import type { JobStatus, MissingQualification } from '../../shared/types';
 import { getJobStatusDefinition } from '../../shared/jobStatus';
 import { formatJobId, JOB_REF_SEPARATOR } from '../../shared/formatUtils';
 import { resolveTextCut } from '../../shared/textCut';
@@ -331,6 +332,10 @@ export default function JobDetail() {
   const validCurrentMatching = (currentMatching && currentMatchingJobId === currentJobId) ? currentMatching : null;
   const validMatchingHistory = (matchingHistoryJobId === currentJobId && matchingHistory.length > 0) ? matchingHistory[0] : null;
   const displayedMatching = validCurrentMatching || validMatchingHistory;
+  // Fehlende Zertifikate/Abschlüsse (ältere Ergebnisse haben das Feld nicht)
+  const missingQualifications: MissingQualification[] = displayedMatching?.gaps?.missingQualifications ?? [];
+  const mandatoryMissing = missingQualifications.filter(q => q.mandatory);
+  const qualificationLabel = (q: MissingQualification) => q.inPreparation ? `${q.name} (in Vorbereitung)` : q.name;
 
   // Get status display
   const getStatusInfo = (status: string) => {
@@ -839,6 +844,21 @@ export default function JobDetail() {
                     size="medium"
                     sx={{ mt: 1 }}
                   />
+
+                  {/* Fehlende Pflicht-Nachweise direkt am Score (kein Deckel, Entscheidung PR 1) */}
+                  {mandatoryMissing.length > 0 && (
+                    <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap', mt: 1 }}>
+                      {mandatoryMissing.map((q, idx) => (
+                        <Chip
+                          key={idx}
+                          color="error"
+                          icon={<WarningIcon />}
+                          label={`Pflicht fehlt: ${qualificationLabel(q)}`}
+                          sx={{ height: 'auto', maxWidth: '100%', '& .MuiChip-label': { whiteSpace: 'normal', py: 0.5 } }}
+                        />
+                      ))}
+                    </Box>
+                  )}
                 </Box>
 
                 {/* Strengths */}
@@ -904,6 +924,28 @@ export default function JobDetail() {
                             <ListItemText
                               primary={gap.area}
                               secondary={`Benötigt: ${gap.requiredYears} Jahre, Du hast: ${gap.actualYears} Jahre`}
+                            />
+                          </ListItem>
+                        ))}
+                      </List>
+                    </Box>
+                  )}
+
+                  {missingQualifications.length > 0 && (
+                    <Box sx={{ mt: 2 }}>
+                      <Typography variant="subtitle2" gutterBottom>Fehlende Zertifikate/Abschlüsse:</Typography>
+                      <List dense>
+                        {missingQualifications.map((q, idx) => (
+                          <ListItem key={idx}>
+                            <ListItemText
+                              primary={qualificationLabel(q)}
+                              secondary={`${q.kind === 'degree' ? 'Abschluss' : 'Zertifikat'}${q.requirement ? ` · Anzeige: „${q.requirement}“` : ''}`}
+                            />
+                            <Chip
+                              size="small"
+                              label={q.mandatory ? 'Pflicht' : 'optional'}
+                              color={q.mandatory ? 'error' : 'default'}
+                              variant={q.mandatory ? 'filled' : 'outlined'}
                             />
                           </ListItem>
                         ))}

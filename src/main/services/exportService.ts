@@ -11,7 +11,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { dialog, shell } from 'electron';
 import JSZip from 'jszip';
-import type { CsvColumnProfile } from '../../shared/types';
+import type { CsvColumnProfile, MissingQualification } from '../../shared/types';
 import { getCategoryLabel, getStatusLabel } from '../../shared/jobLabels';
 import { serializeJobsCsv, localDateInRange, type JobCsvRow } from '../../shared/jobCsv';
 
@@ -51,6 +51,7 @@ interface JobExportData {
       requiredYears: number;
       actualYears: number;
     }>;
+    missingQualifications: MissingQualification[];
     recommendations: string[];
     reasoning: string;
   };
@@ -130,6 +131,12 @@ export function getJobExportData(jobId: number): JobExportData {
         requiredYears: g.required_years || g.requiredYears || 0,
         actualYears: g.actual_years || g.actualYears || 0
       })),
+      missingQualifications: (Array.isArray(gaps.missingQualifications) ? gaps.missingQualifications : []).map((q: any) => ({
+        name: String(q?.name ?? ''),
+        kind: q?.kind === 'degree' ? 'degree' : 'certificate',
+        mandatory: q?.mandatory === true,
+        inPreparation: q?.inPreparation === true
+      })),
       recommendations: [], // Not stored in current schema, but might be added
       reasoning: matchingResult.ai_reasoning || ''
     };
@@ -167,6 +174,17 @@ function escapeHtml(str: string | undefined | null): string {
 /**
  * Escape pipe characters for Markdown table cells
  */
+/** "ISTQB CTFL (in Vorbereitung)" */
+function qualificationLabel(q: MissingQualification): string {
+  return q.inPreparation ? `${q.name} (in Vorbereitung)` : q.name;
+}
+
+/** Fehlende Pflicht-Nachweise, für die Zeile am Score */
+function mandatoryMissingText(data: JobExportData): string | null {
+  const missing = data.matching?.missingQualifications.filter(q => q.mandatory) ?? [];
+  return missing.length > 0 ? missing.map(qualificationLabel).join(', ') : null;
+}
+
 function escapePipes(str: string | undefined | null): string {
   if (!str) return '';
   return str.replace(/\|/g, '\\|');
@@ -206,6 +224,11 @@ export function generateMarkdown(data: JobExportData): string {
     lines.push(`## Match-Score: ${Math.round(data.matchScore)}%`);
     if (data.matching) {
       lines.push(`**Kategorie:** ${getCategoryLabel(data.matching.matchCategory)}`);
+    }
+    const mandatoryMissing = mandatoryMissingText(data);
+    if (mandatoryMissing) {
+      lines.push('');
+      lines.push(`**⚠ Pflicht fehlt:** ${mandatoryMissing}`);
     }
     lines.push('');
   }
@@ -261,6 +284,18 @@ export function generateMarkdown(data: JobExportData): string {
       lines.push(`|---------|----------|-----------|`);
       data.matching.experienceGaps.forEach(gap => {
         lines.push(`| ${escapePipes(gap.area)} | ${gap.requiredYears} Jahre | ${gap.actualYears} Jahre |`);
+      });
+      lines.push('');
+    }
+
+    // Fehlende Zertifikate/Abschlüsse
+    if (data.matching.missingQualifications.length > 0) {
+      lines.push('## Fehlende Zertifikate/Abschlüsse');
+      lines.push('');
+      lines.push(`| Name | Art | Pflicht |`);
+      lines.push(`|------|-----|---------|`);
+      data.matching.missingQualifications.forEach(q => {
+        lines.push(`| ${escapePipes(qualificationLabel(q))} | ${q.kind === 'degree' ? 'Abschluss' : 'Zertifikat'} | ${q.mandatory ? 'Pflicht' : 'optional'} |`);
       });
       lines.push('');
     }
@@ -391,6 +426,10 @@ export function generateHtml(data: JobExportData): string {
     if (data.matching) {
       html.push(`<span class="category">${escapeHtml(getCategoryLabel(data.matching.matchCategory))}</span>`);
     }
+    const mandatoryMissing = mandatoryMissingText(data);
+    if (mandatoryMissing) {
+      html.push(`<p style="color: #c62828; font-weight: bold;">⚠ Pflicht fehlt: ${escapeHtml(mandatoryMissing)}</p>`);
+    }
   }
 
   // Job Details Table
@@ -440,6 +479,18 @@ export function generateHtml(data: JobExportData): string {
       html.push(`<tr><th>Bereich</th><th>Benötigt</th><th>Vorhanden</th></tr>`);
       data.matching.experienceGaps.forEach(gap => {
         html.push(`<tr><td>${escapeHtml(gap.area)}</td><td>${gap.requiredYears} Jahre</td><td>${gap.actualYears} Jahre</td></tr>`);
+      });
+      html.push(`</table>`);
+    }
+
+    // Fehlende Zertifikate/Abschlüsse
+    if (data.matching.missingQualifications.length > 0) {
+      html.push(`<h2>Fehlende Zertifikate/Abschlüsse</h2>`);
+      html.push(`<table>`);
+      html.push(`<tr><th>Name</th><th>Art</th><th>Pflicht</th></tr>`);
+      data.matching.missingQualifications.forEach(q => {
+        const mandatory = q.mandatory ? '<strong style="color: #c62828;">Pflicht</strong>' : 'optional';
+        html.push(`<tr><td>${escapeHtml(qualificationLabel(q))}</td><td>${q.kind === 'degree' ? 'Abschluss' : 'Zertifikat'}</td><td>${mandatory}</td></tr>`);
       });
       html.push(`</table>`);
     }
@@ -530,6 +581,10 @@ export function generateCompactHtml(data: JobExportData): string {
     html.push(`<span style="display: inline-block; background: ${scoreColor}; color: white; padding: 15px 30px; border-radius: 50px; font-size: 28px; font-weight: bold;">${Math.round(data.matchScore)}%</span>`);
     if (data.matching) {
       html.push(`<span style="display: inline-block; background: #e3f2fd; color: #1976d2; padding: 6px 16px; border-radius: 20px; font-size: 14px; margin-left: 15px;">${escapeHtml(getCategoryLabel(data.matching.matchCategory))}</span>`);
+    }
+    const mandatoryMissing = mandatoryMissingText(data);
+    if (mandatoryMissing) {
+      html.push(`<p style="color: #c62828; font-weight: bold; margin: 10px 0 0;">⚠ Pflicht fehlt: ${escapeHtml(mandatoryMissing)}</p>`);
     }
     html.push(`</div>`);
   }

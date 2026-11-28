@@ -15,7 +15,8 @@ import {
   buildMatchingPrompt,
   parseMatchingResponse,
   MATCHING_LIMITS,
-  MatchingResponseFormatError
+  MatchingResponseFormatError,
+  formatQualificationsBlock
 } from '../../src/main/services/matchingPrompt';
 import {
   AiResponseTruncatedError,
@@ -133,7 +134,7 @@ describe('buildMatchingPrompt – Längengrenzen', () => {
   );
 
   it('enthält die drei Grenzen aus MATCHING_LIMITS', () => {
-    expect(MATCHING_LIMITS).toEqual({ missingSkills: 8, experienceGaps: 4, recommendations: 5 });
+    expect(MATCHING_LIMITS).toEqual({ missingSkills: 8, experienceGaps: 4, recommendations: 5, missingQualifications: 5 });
     expect(prompt).toMatch(/"missing_skills": höchstens 8 Einträge/);
     expect(prompt).toMatch(/"experience_gaps": höchstens 4 Einträge/);
     expect(prompt).toMatch(/"recommendations": höchstens 5 Einträge/);
@@ -141,6 +142,73 @@ describe('buildMatchingPrompt – Längengrenzen', () => {
 
   it('fordert Sortierung nach Relevanz', () => {
     expect(prompt).toMatch(/WICHTIGSTEN Lücken, nach Relevanz absteigend sortiert/);
+  });
+});
+
+describe('buildMatchingPrompt – Zertifikate und Abschlüsse (PR 1)', () => {
+  const profile = { first_name: 'Erika', last_name: 'Mustermann', email: 'erika@example.org', phone: '0211 123', location: 'Düsseldorf' };
+  const job = { title: 'Senior Softwaretester:in', company: 'Firma', full_text: 'Du verfügst über die ISTQB-Zertifizierung CTFL.' };
+
+  it('leere Liste steht trotzdem im Prompt ("keine")', () => {
+    const prompt = buildMatchingPrompt(profile, [], null, job);
+    expect(prompt).toContain('Zertifikate: keine\nAbschlüsse: keine');
+  });
+
+  it('listet Einträge mit Stand, "in Vorbereitung" zählt ausdrücklich nicht', () => {
+    const block = formatQualificationsBlock([
+      { id: 1, kind: 'certificate', name: 'ISTQB CTFL', status: 'in_progress' },
+      { id: 2, kind: 'degree', name: 'Diplom Informatik', status: 'present' }
+    ]);
+    expect(block).toBe(
+      'Zertifikate:\n  - ISTQB CTFL: in Vorbereitung (zählt als NICHT vorhanden)\nAbschlüsse:\n  - Diplom Informatik: vorhanden'
+    );
+  });
+
+  it('enthält die Regeln: nie aus Skills ableiten, Alternativen, Öffnungsklauseln', () => {
+    const prompt = buildMatchingPrompt(profile, [], null, job);
+    expect(prompt).toMatch(/Leite Zertifikate oder Abschlüsse NIE aus Skills/);
+    expect(prompt).toMatch(/"in Vorbereitung" zählt als NICHT vorhanden/);
+    expect(prompt).toMatch(/sobald EINER davon vorhanden ist/);
+    expect(prompt).toMatch(/IMMER bei einer Öffnungsklausel/);
+    expect(prompt).toContain('"missing_qualifications"');
+  });
+
+  it('Datensparsamkeit: kein Name, keine E-Mail, keine Telefonnummer; Standort bleibt', () => {
+    const prompt = buildMatchingPrompt(profile, [], null, job);
+    expect(prompt).not.toContain('Erika');
+    expect(prompt).not.toContain('Mustermann');
+    expect(prompt).not.toContain('erika@example.org');
+    expect(prompt).not.toContain('0211 123');
+    expect(prompt).toContain('Standort: Düsseldorf');
+  });
+});
+
+describe('parseMatchingResponse – missing_qualifications', () => {
+  it('liest Einträge defensiv: Pflicht nur bei true, Art Standard Zertifikat, Wortlaut optional', () => {
+    const r = parseMatchingResponse(JSON.stringify({
+      ...VALID,
+      gaps: {
+        ...VALID.gaps,
+        missing_qualifications: [
+          { name: ' ISTQB CTFL ', kind: 'certificate', mandatory: true, requirement: 'Du verfügst über die ISTQB-Zertifizierung CTFL' },
+          { name: 'Studium', kind: 'degree', mandatory: 'ja' },
+          { name: '' },
+          null,
+          { name: 'PMP', kind: 'unbekannt' }
+        ]
+      }
+    }));
+    expect(r.gaps.missingQualifications).toEqual([
+      { name: 'ISTQB CTFL', kind: 'certificate', mandatory: true, inPreparation: false, requirement: 'Du verfügst über die ISTQB-Zertifizierung CTFL' },
+      { name: 'Studium', kind: 'degree', mandatory: false, inPreparation: false },
+      { name: 'PMP', kind: 'certificate', mandatory: false, inPreparation: false }
+    ]);
+  });
+
+  it('fehlendes Feld → leere Liste; begrenzt auf MATCHING_LIMITS', () => {
+    expect(parseMatchingResponse(JSON.stringify(VALID)).gaps.missingQualifications).toEqual([]);
+    const many = { ...VALID, gaps: { ...VALID.gaps, missing_qualifications: Array.from({ length: 9 }, (_, i) => ({ name: `Q${i}` })) } };
+    expect(parseMatchingResponse(JSON.stringify(many)).gaps.missingQualifications).toHaveLength(5);
   });
 });
 

@@ -19,6 +19,7 @@ import {
   Person as PersonIcon,
   Psychology as SkillsIcon,
   Tune as PreferencesIcon,
+  WorkspacePremium as QualificationsIcon,
   Delete as DeleteIcon
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
@@ -26,6 +27,7 @@ import { ProfileForm } from '../components/ProfileForm';
 import { SkillsManager } from '../components/SkillsManager';
 import { SkillsImport } from '../components/SkillsImport';
 import { PreferencesPanel } from '../components/PreferencesPanel';
+import { QualificationsPanel } from '../components/QualificationsPanel';
 import { useProfileStore } from '../store/profileStore';
 
 interface TabPanelProps {
@@ -223,6 +225,11 @@ function Profile() {
                   label="Preferences"
                   {...a11yProps(2)}
                 />
+                <Tab
+                  icon={<QualificationsIcon />}
+                  label="Zertifikate & Abschlüsse"
+                  {...a11yProps(3)}
+                />
               </Tabs>
             </Box>
 
@@ -258,6 +265,10 @@ function Profile() {
 
               <TabPanel value={activeTab} index={2}>
                 <PreferencesPanel />
+              </TabPanel>
+
+              <TabPanel value={activeTab} index={3}>
+                <QualificationsPanel />
               </TabPanel>
             </Box>
           </Paper>
