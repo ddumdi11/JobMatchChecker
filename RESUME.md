@@ -1,6 +1,6 @@
 # RESUME — JobMatchChecker
 
-**Stand:** 2026-11-24
+**Stand:** 2026-11-28
 **Rollen:** Claude (Architekt) → Thorsten (Supervisor/Relay) → Kurt (Implementierung; seit 11/2026 Opus 5.5 in T3 Code, vorher Claude Code CLI)
 
 ## Repo-Zustand
@@ -15,6 +15,15 @@
   - **#77** Archivierte Jobs vom Matching ausgeschlossen (Neue/Alle/Ausgewählte + Zähler, gemeinsame Bedingung in `matchingSelection.ts`). Zähler DB-weit statt aus der gefilterten Liste; Ladefehler wird als „unbekannt“ angezeigt (Hinweis + „Erneut versuchen“), nie als „Alle gematcht“. Listenfilter „Alle“ bewusst unverändert (→ #76).
   - **#79** Bulk-Aktion „Status setzen (N)“ in der Job-Liste (nur sichtbare Auswahl, eine Transaktion, kein Löschen) + neuer Status `outdated` („nie bearbeitet, veraltet“; vom Matching ausgeschlossen wie `archived`; Vorgriff auf #76). Status zentral in `src/shared/jobStatus.ts`, keine Migration. Altersfilter „Älter als (Tage)“. Statusfilter wirkt sofort und client-seitig, „Filter anwenden“ entfällt (schließt #78). Ctrl+N bei offenem Dialog gesperrt (in der App geprüft).
   - **#80** „n“ und Ctrl+N öffnen „Neuer Job“ auch bei fokussiertem Kästchen (`shortcutFocus.ts`); Entf/Backspace bleiben dort gesperrt. In der App geprüft.
+  - **#81** Rauschen am Textende kappen (Werkstatt-Auftrag Score-Qualität, PR 3 von 3): Rohtext bleibt, gespeichert wird nur `job_offers.full_text_cut` (NULL = nie bewertet → Regel zur Lesezeit, 0 = bewusst kein Schnitt, >0 = Schnitt). Regel: frühester Marker aus Tabelle `text_cut_markers` in der hinteren Texthälfte (`src/shared/textCut.ts`). Matching und MD/PDF-Export bekommen den bereinigten Text; Formular zeigt Hinweis + „Schnitt anwenden“, Detailansicht den Schnitt. „Unternehmens-Details“ ist bewusst kein Marker (nur Fremdes kappen). Bestandsjobs nicht neu gematcht. Erster Merge-Stand: 116 von 323 Jobs mit Marker.
+
+## Laufender Auftrag: Score-Qualität (Werkstatt, Reihenfolge PR 3 → 1 → 2)
+
+- Messjob: Job 328 — IT-Spezialist DMS (Amadeus Fire), Vergleich Job 508 (dieselbe Anzeige ohne Rauschen). Messung 28.11. vor #81: Job 328 roh 52/52/48/52/52, Job 508 roh 6× 68, Endscore 65/50 schwankt allein durch den Score-Deckel. Abnahme #81: Job 328 roh ≥ 64.
+- **PR 1 — Zertifikate nur aus dem Profil** (offen, Plan zuerst): Profilplatz für Zertifikate/Abschlüsse (vorhanden / in Vorbereitung), Prompt listet sie immer, fehlende Pflicht als Lücke mit Pflicht-Kennzeichen, Stärken mit nicht vorhandenem Zertifikat verwerfen. Anlass/Abnahme: Job 491 — Senior Softwaretester:in (BMS Consulting), CTFL.
+- **PR 2 — Streuung senken und messbar machen** (danach): Kern ist der Score-Deckel `validateAndAdjustScore` (Varianten vorlegen, Thorsten entscheidet), Kategorie aus einer Regel, Temperatur niedrig (zweitrangig), `years_experience`-Fix im Prompt, Roh-/Endscore + Hashes speichern, `prompt_id` nicht mehr fest 1.
+- Abschluss: PR-Nummern an die Werkstatt melden (sie hakt FORTSCHRITT.md ab).
+- Bekannte Lücke aus #81: Rauschen am **Textanfang** (z. B. ~400 Zeichen XING-Navigation bei Job 328) wird nicht gekappt.
 
 ## Merge-Hinweis (wichtig, spart Rätselraten)
 
@@ -62,4 +71,4 @@ Gestapelte PRs: Nach Squash-Merge des Basis-PRs den Folge-Branch mit `git rebase
 
 ## Erledigt-Archiv (Kurzform)
 
-Dubletten-Feature + Härtung (#61/#62) inkl. Live-DB-Bereinigung. Skills-Re-Import mit Stable-ID (#60). CSV-Export (#63), Kleinigkeiten Charge 1 (#64), nanobot-Rückkanal (#65) inkl. Inbetriebnahme (Task Scheduler läuft täglich). Dual-URL (#66), Node 20 (#67), Contract-Tests (#68), Wrapper/`npm ci` (#69/#70), Quelle-Dropdown (#73), Truncation-Fix (#74), Job-ID sichtbar (#75), Archived-Ausschluss (#77), Bulk-Status + `outdated` (#79, #78), Ruleset aufgeräumt (11/2026), Kästchen-Tasten (#80). Export-Task: Dublette gelöscht, Nachholen nach verpasstem Start aktiv, Cowork-Tasks gelöscht (11/2026). Export ist ein zustandsloser 90-Tage-Schnappschuss, ein verpasster Tag ist harmlos. Hach-Job 137 bewusst gelöscht.
+Dubletten-Feature + Härtung (#61/#62) inkl. Live-DB-Bereinigung. Skills-Re-Import mit Stable-ID (#60). CSV-Export (#63), Kleinigkeiten Charge 1 (#64), nanobot-Rückkanal (#65) inkl. Inbetriebnahme (Task Scheduler läuft täglich). Dual-URL (#66), Node 20 (#67), Contract-Tests (#68), Wrapper/`npm ci` (#69/#70), Quelle-Dropdown (#73), Truncation-Fix (#74), Job-ID sichtbar (#75), Archived-Ausschluss (#77), Bulk-Status + `outdated` (#79, #78), Ruleset aufgeräumt (11/2026), Kästchen-Tasten (#80), Textschnitt (#81, Merge ohne Bypass). Export-Task: Dublette gelöscht, Nachholen nach verpasstem Start aktiv, Cowork-Tasks gelöscht (11/2026). Export ist ein zustandsloser 90-Tage-Schnappschuss, ein verpasster Tag ist harmlos. Hach-Job 137 bewusst gelöscht.
