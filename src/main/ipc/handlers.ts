@@ -544,6 +544,9 @@ export function registerIpcHandlers() {
   ipcMain.handle(IPC_CHANNELS.DB_RESTORE, async (_, backupPath) => {
     try {
       await restoreDatabase(backupPath);
+      // Ein älteres Backup kennt neuere Tabellen/Spalten nicht (z. B. qualifications) –
+      // sonst scheitert das nächste Matching bis zum Neustart der App.
+      await runMigrations();
       return { success: true };
     } catch (error) {
       log.error('Error restoring backup:', error);

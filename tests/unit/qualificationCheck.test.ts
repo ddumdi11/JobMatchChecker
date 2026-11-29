@@ -86,6 +86,56 @@ describe('sameQualification', () => {
     expect(sameQualification('ISTQB CTFL', 'ISTQB CTAL-TA')).toBe(false);
     expect(sameQualification('Master BWL', 'Master Informatik')).toBe(false);
   });
+
+  it('nur Art/Stufe belegt kein Fach (Review #82)', () => {
+    expect(sameQualification('Master', 'Master Informatik')).toBe(false);
+    expect(sameQualification('Master', 'Master')).toBe(true);
+    expect(sameQualification('Fachinformatiker Anwendungsentwicklung (IHK)', 'IHK-Ausbilderschein')).toBe(false);
+    expect(sameQualification('Master Informatik', 'Informatik')).toBe(true);
+  });
+
+  it('Klammer-Kurzform zählt in beide Richtungen', () => {
+    expect(sameQualification('ISTQB Certified Tester Foundation Level (CTFL)', 'ISTQB CTFL')).toBe(true);
+    expect(sameQualification('ISTQB Certified Tester Foundation Level (CTFL)', 'CTFL')).toBe(true);
+  });
+});
+
+describe('Review #82: gleiche Identität für Lücken und Stärken, Art muss passen', () => {
+  const LONG = 'ISTQB Certified Tester Foundation Level (CTFL)';
+
+  it('Langform im Profil: Kurzform-Stärke bleibt, Kurzform-Lücke entfällt', () => {
+    const quals = [q(1, 'certificate', LONG, 'present')];
+    expect(isUnbackedQualificationClaim('ISTQB CTFL-Zertifizierung vorhanden', quals, [])).toBe(false);
+    const out = applyQualificationCheck(result([], [gap('ISTQB CTFL', true)]), quals);
+    expect(out.result.gaps.missingQualifications).toEqual([]);
+  });
+
+  it('Langform in Vorbereitung: Kurzform-Stärke wird verworfen', () => {
+    const quals = [q(1, 'certificate', LONG, 'in_progress')];
+    expect(isUnbackedQualificationClaim('ISTQB CTFL-Zertifizierung vorhanden', quals, [])).toBe(true);
+  });
+
+  it('Zertifikat belegt keinen Abschluss gleichen Namens', () => {
+    const quals = [q(1, 'certificate', 'Data Science', 'present')];
+    const out = applyQualificationCheck(
+      result([], [gap('Data Science', true, 'Abgeschlossenes Studium Data Science', 'degree')]),
+      quals
+    );
+    expect(out.result.gaps.missingQualifications).toHaveLength(1);
+    expect(out.droppedGaps).toEqual([]);
+  });
+
+  it('"in Vorbereitung" nur bei gleicher Art', () => {
+    const out = applyQualificationCheck(
+      result([], [gap('Data Science', true, undefined, 'degree')]),
+      [q(1, 'certificate', 'Data Science', 'in_progress')]
+    );
+    expect(out.result.gaps.missingQualifications[0].inPreparation).toBe(false);
+  });
+
+  it('Lücke "Master" lässt die Stärke "Scrum Master" stehen', () => {
+    expect(isUnbackedQualificationClaim('Erfahrung als Scrum Master', [], [gap('Master', true, undefined, 'degree')])).toBe(false);
+  });
 });
 
 describe('isOptionalRequirement – echte Formulierungen aus dem Bestand', () => {
@@ -128,7 +178,8 @@ describe('isOptionalRequirement – echte Formulierungen aus dem Bestand', () =>
       'Abgeschlossenes Studium in Informatik oder Wirtschaftsinformatik sowie mindestens 5 Jahre Erfahrung im Testbereich',
       'Ein erfolgreich abgeschlossen Studium in einem einschlägigen Fach sowie mehrjährige Berufserfahrungen in der Softwareentwicklung',
       'Verfügst über eine abgeschlossene IT-Ausbildung oder ein Studium in verwandter Fachrichtung',
-      'Ausbildung oder Studium und Berufserfahrung im Testumfeld'
+      'Ausbildung oder Studium und Berufserfahrung im Testumfeld',
+      'Du musst die ISTQB CTFL-Zertifizierung vor Stellenantritt erwerben' // Review #82: Erwerb als Pflicht
     ];
     for (const text of strict) expect(isOptionalRequirement(text), text).toBe(false);
   });

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -61,10 +61,17 @@ interface FieldsProps {
   onChange: (value: QualificationInput) => void;
   onSubmit: () => void;
   autoFocus?: boolean;
+  /** Während des Speicherns gesperrt, damit spätere Eingaben nicht verloren gehen */
+  disabled?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
 }
 
 /** Name, Art, Stand – für die Neu-Zeile und die Bearbeiten-Zeile */
-function QualificationFields({ value, onChange, onSubmit, autoFocus }: FieldsProps) {
+function QualificationFields({ value, onChange, onSubmit, autoFocus, disabled, inputRef }: FieldsProps) {
+  // Eigene IDs je Instanz: Neu-Zeile und Bearbeiten-Zeile können gleichzeitig sichtbar sein
+  const id = useId();
+  const kindLabelId = `${id}-kind-label`;
+  const statusLabelId = `${id}-status-label`;
   return (
     <>
       <TextField
@@ -73,14 +80,17 @@ function QualificationFields({ value, onChange, onSubmit, autoFocus }: FieldsPro
         placeholder="z. B. ISTQB CTFL, M.Sc. Informatik"
         value={value.name}
         autoFocus={autoFocus}
+        disabled={disabled}
+        inputRef={inputRef}
         onChange={e => onChange({ ...value, name: e.target.value })}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onSubmit(); } }}
         sx={{ flex: 1, minWidth: 220 }}
         inputProps={{ maxLength: 200 }}
       />
-      <FormControl size="small" sx={{ minWidth: 140 }}>
-        <InputLabel>Art</InputLabel>
+      <FormControl size="small" sx={{ minWidth: 140 }} disabled={disabled}>
+        <InputLabel id={kindLabelId}>Art</InputLabel>
         <Select
+          labelId={kindLabelId}
           label="Art"
           value={value.kind}
           onChange={e => onChange({ ...value, kind: e.target.value as QualificationKind })}
@@ -89,9 +99,10 @@ function QualificationFields({ value, onChange, onSubmit, autoFocus }: FieldsPro
           <MenuItem value="degree">{KIND_LABELS.degree}</MenuItem>
         </Select>
       </FormControl>
-      <FormControl size="small" sx={{ minWidth: 160 }}>
-        <InputLabel>Stand</InputLabel>
+      <FormControl size="small" sx={{ minWidth: 160 }} disabled={disabled}>
+        <InputLabel id={statusLabelId}>Stand</InputLabel>
         <Select
+          labelId={statusLabelId}
           label="Stand"
           value={value.status}
           onChange={e => onChange({ ...value, status: e.target.value as QualificationStatus })}
@@ -116,28 +127,36 @@ export const QualificationsPanel: React.FC = () => {
   const [editDraft, setEditDraft] = useState<QualificationInput>(EMPTY_INPUT);
   const [deleteTarget, setDeleteTarget] = useState<Qualification | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const addNameRef = useRef<HTMLInputElement>(null);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (afterSave = false) => {
     try {
       setItems(await window.api.getQualifications());
       setLoaded(true);
+      setLoadFailed(false);
     } catch (e) {
-      setError(errorMessage(e));
+      // Nach erfolgreichem Speichern nicht wie ein gescheitertes Speichern melden
+      setLoadFailed(true);
+      setError(`${afterSave ? 'Änderung gespeichert, aber die' : 'Die'} Liste konnte nicht geladen werden: ${errorMessage(e)}`);
     }
   }, []);
 
   useEffect(() => { reload(); }, [reload]);
 
+  /** true = Änderung gespeichert (auch wenn das Neuladen der Liste danach scheitert) */
   const run = async (action: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
     setError(null);
     try {
-      await action();
-      await reload();
+      try {
+        await action();
+      } catch (e) {
+        setError(errorMessage(e));
+        return false;
+      }
+      await reload(true);
       return true;
-    } catch (e) {
-      setError(errorMessage(e));
-      return false;
     } finally {
       setBusy(false);
     }
@@ -147,6 +166,8 @@ export const QualificationsPanel: React.FC = () => {
     if (!draft.name.trim() || busy) return;
     if (await run(() => window.api.createQualification(draft))) {
       setDraft({ ...EMPTY_INPUT, kind: draft.kind });
+      // Feld war während des Speicherns gesperrt – Fokus zurück für den nächsten Eintrag
+      setTimeout(() => addNameRef.current?.focus(), 0);
     }
   };
 
@@ -181,13 +202,22 @@ export const QualificationsPanel: React.FC = () => {
       </Typography>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          onClose={() => setError(null)}
+          action={loadFailed ? (
+            <Button color="inherit" size="small" onClick={() => { setError(null); reload(); }}>
+              Neu laden
+            </Button>
+          ) : undefined}
+        >
           {error}
         </Alert>
       )}
 
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
-        <QualificationFields value={draft} onChange={setDraft} onSubmit={handleAdd} />
+        <QualificationFields value={draft} onChange={setDraft} onSubmit={handleAdd} disabled={busy} inputRef={addNameRef} />
         <Button
           variant="contained"
           startIcon={<AddIcon />}
@@ -218,7 +248,7 @@ export const QualificationsPanel: React.FC = () => {
                 <TableRow key={item.id}>
                   <TableCell colSpan={3}>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                      <QualificationFields value={editDraft} onChange={setEditDraft} onSubmit={handleSaveEdit} autoFocus />
+                      <QualificationFields value={editDraft} onChange={setEditDraft} onSubmit={handleSaveEdit} autoFocus disabled={busy} />
                     </Box>
                   </TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>

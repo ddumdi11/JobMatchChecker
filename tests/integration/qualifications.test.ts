@@ -24,7 +24,7 @@ vi.mock('../../src/main/services/aiProviderService', () => ({
 import { getDatabase } from '../../src/main/database/db';
 import * as qualificationService from '../../src/main/services/qualificationService';
 import { matchJob, getMatchingHistory } from '../../src/main/services/matchingService';
-import { getJobExportData, generateMarkdown } from '../../src/main/services/exportService';
+import { getJobExportData, generateMarkdown, generateHtml } from '../../src/main/services/exportService';
 
 const CTFL_STRENGTH =
   'ISTQB CTFL-Zertifizierung vorhanden (erkennbar durch Testfalldesign, TDD, BDD-Testing, Unit Testing Skills)';
@@ -181,7 +181,27 @@ describe('Export', () => {
     const md = generateMarkdown(getJobExportData(jobId));
     expect(md).toContain('**⚠ Pflicht fehlt:** ISTQB CTFL');
     expect(md).toContain('## Fehlende Zertifikate/Abschlüsse');
-    expect(md).toContain('| ISTQB CTFL | Zertifikat | Pflicht |');
+    expect(md).toContain('| ISTQB CTFL | Zertifikat | Pflicht | Du verfügst über die ISTQB-Zertifizierung CTFL |');
     expect(md).not.toContain(CTFL_STRENGTH);
+  });
+
+  it('Einzel-PDF (HTML) zeigt den Wortlaut maskiert', async () => {
+    createProfile();
+    const jobId = createJob();
+    sendPrompt.mockResolvedValue({
+      content: JSON.stringify({
+        match_score: 60, match_category: 'needs_work', strengths: [],
+        gaps: { missing_skills: [], experience_gaps: [], missing_qualifications: [
+          { name: 'ISTQB CTFL', kind: 'certificate', mandatory: true, requirement: 'CTFL <Pflicht> | ab Tag 1' }
+        ] },
+        recommendations: [], reasoning: 'x'
+      }),
+      model: 'test-model', truncated: false
+    });
+    await matchJob(jobId);
+
+    const data = getJobExportData(jobId);
+    expect(generateMarkdown(data)).toContain('| CTFL <Pflicht> \\| ab Tag 1 |');
+    expect(generateHtml(data)).toContain('<td>CTFL &lt;Pflicht&gt; | ab Tag 1</td>');
   });
 });

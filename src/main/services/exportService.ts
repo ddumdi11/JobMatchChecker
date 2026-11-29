@@ -135,7 +135,8 @@ export function getJobExportData(jobId: number): JobExportData {
         name: String(q?.name ?? ''),
         kind: q?.kind === 'degree' ? 'degree' : 'certificate',
         mandatory: q?.mandatory === true,
-        inPreparation: q?.inPreparation === true
+        inPreparation: q?.inPreparation === true,
+        ...(typeof q?.requirement === 'string' && q.requirement.trim() ? { requirement: q.requirement.trim() } : {})
       })),
       recommendations: [], // Not stored in current schema, but might be added
       reasoning: matchingResult.ai_reasoning || ''
@@ -188,6 +189,11 @@ function mandatoryMissingText(data: JobExportData): string | null {
 function escapePipes(str: string | undefined | null): string {
   if (!str) return '';
   return str.replace(/\|/g, '\\|');
+}
+
+/** Tabellenzelle: Pipes maskieren, Zeilenumbrüche würden die Markdown-Tabelle sprengen */
+function tableCell(str: string | undefined | null): string {
+  return escapePipes(str).replace(/\s*\r?\n\s*/g, ' ');
 }
 
 /**
@@ -292,10 +298,10 @@ export function generateMarkdown(data: JobExportData): string {
     if (data.matching.missingQualifications.length > 0) {
       lines.push('## Fehlende Zertifikate/Abschlüsse');
       lines.push('');
-      lines.push(`| Name | Art | Pflicht |`);
-      lines.push(`|------|-----|---------|`);
+      lines.push(`| Name | Art | Pflicht | Wortlaut der Anzeige |`);
+      lines.push(`|------|-----|---------|----------------------|`);
       data.matching.missingQualifications.forEach(q => {
-        lines.push(`| ${escapePipes(qualificationLabel(q))} | ${q.kind === 'degree' ? 'Abschluss' : 'Zertifikat'} | ${q.mandatory ? 'Pflicht' : 'optional'} |`);
+        lines.push(`| ${tableCell(qualificationLabel(q))} | ${q.kind === 'degree' ? 'Abschluss' : 'Zertifikat'} | ${q.mandatory ? 'Pflicht' : 'optional'} | ${tableCell(q.requirement)} |`);
       });
       lines.push('');
     }
@@ -487,10 +493,10 @@ export function generateHtml(data: JobExportData): string {
     if (data.matching.missingQualifications.length > 0) {
       html.push(`<h2>Fehlende Zertifikate/Abschlüsse</h2>`);
       html.push(`<table>`);
-      html.push(`<tr><th>Name</th><th>Art</th><th>Pflicht</th></tr>`);
+      html.push(`<tr><th>Name</th><th>Art</th><th>Pflicht</th><th>Wortlaut der Anzeige</th></tr>`);
       data.matching.missingQualifications.forEach(q => {
         const mandatory = q.mandatory ? '<strong style="color: #c62828;">Pflicht</strong>' : 'optional';
-        html.push(`<tr><td>${escapeHtml(qualificationLabel(q))}</td><td>${q.kind === 'degree' ? 'Abschluss' : 'Zertifikat'}</td><td>${mandatory}</td></tr>`);
+        html.push(`<tr><td>${escapeHtml(qualificationLabel(q))}</td><td>${q.kind === 'degree' ? 'Abschluss' : 'Zertifikat'}</td><td>${mandatory}</td><td>${escapeHtml(q.requirement)}</td></tr>`);
       });
       html.push(`</table>`);
     }

@@ -45,7 +45,8 @@ const OPENING_CLAUSE = new RegExp(
     'oder\\s+((?!(sowie|und|plus|mit)\\s)\\S+\\s+){0,4}?\\S*erfahrung',
     'alternativ',
     'quereinste',
-    'erwerben',                                        // oder möchtest diese erwerben
+    // "oder möchtest diese erwerben" – nicht das Verb allein ("vor Stellenantritt erwerben" bleibt Pflicht)
+    'oder\\s+((?!(sowie|und|plus|mit)\\s)\\S+\\s+){0,5}?\\S*erwerben',
     'or\\s+(equivalent|comparable|similar)'
   ].join('|'),
   'i'
@@ -64,18 +65,54 @@ function tokens(text: string): string[] {
   return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t => t.length >= 2);
 }
 
-/** Alle (aussagekräftigen) Wörter von `name` kommen in `text` vor */
+/**
+ * Wörter, die nur Art, Stufe oder Stelle nennen, nicht den Nachweis selbst.
+ * "Master" allein belegt keinen "Master Informatik", "(IHK)" keinen "IHK-Ausbilderschein".
+ */
+const GENERIC_TOKENS = new Set([
+  'bachelor', 'master', 'diplom', 'diploma', 'magister', 'msc', 'bsc', 'meng', 'beng',
+  'of', 'science', 'arts', 'engineering', 'studium', 'abschluss', 'ausbildung',
+  'zertifikat', 'zertifizierung', 'certificate', 'certification', 'certified',
+  'ihk', 'hwk', 'in', 'im', 'der', 'des', 'und', 'and'
+]);
+
+/** Hat der Name ein Wort, das den Nachweis selbst bezeichnet (Fach, Kürzel)? */
+function distinctiveTokens(name: string): string[] {
+  return tokens(name).filter(t => t.length >= 3 && !GENERIC_TOKENS.has(t));
+}
+
+/** Alle Wörter von `name` kommen in `text` vor – nur bei Namen mit eigenem Kennwort */
 function mentions(text: string, name: string): boolean {
-  const nameTokens = tokens(name);
-  if (!nameTokens.some(t => t.length >= 3)) return false;
+  if (distinctiveTokens(name).length === 0) return false;
   const textTokens = new Set(tokens(text));
-  return nameTokens.every(t => textTokens.has(t));
+  return tokens(name).every(t => textTokens.has(t));
+}
+
+/** Name und Klammer-Kurzform: "ISTQB Certified Tester Foundation Level (CTFL)" → [voll, ohne Klammer, "CTFL"] */
+function aliases(name: string): string[] {
+  const inner = [...name.matchAll(/\(([^)]+)\)/g)].map(m => m[1].trim());
+  const outer = name.replace(/\([^)]*\)/g, ' ').trim();
+  return [...new Set([name, outer, ...inner].filter(n => n.length > 0))];
+}
+
+function sameName(a: string, b: string): boolean {
+  const [shorter, longer] = tokens(a).length <= tokens(b).length ? [a, b] : [b, a];
+  if (distinctiveTokens(shorter).length === 0) {
+    // Nur Art/Stufe ("Master"): nur bei gleichem Wortlaut dieselbe Qualifikation
+    const s = [...new Set(tokens(a))].sort().join(' ');
+    return s.length > 0 && s === [...new Set(tokens(b))].sort().join(' ');
+  }
+  return mentions(longer, shorter);
 }
 
 /** Gleiche Qualifikation, auch bei Lang-/Kurzform ("ISTQB CTFL" ↔ "ISTQB Certified Tester … (CTFL)") */
 export function sameQualification(a: string, b: string): boolean {
-  const [shorter, longer] = tokens(a).length <= tokens(b).length ? [a, b] : [b, a];
-  return mentions(longer, shorter);
+  return aliases(a).some(x => aliases(b).some(y => sameName(x, y)));
+}
+
+/** Nennt der Text diese Qualifikation (Lang- oder Kurzform)? Gleiche Identität wie sameQualification */
+function mentionsQualification(text: string, name: string): boolean {
+  return aliases(name).some(alias => mentions(text, alias));
 }
 
 /** Behauptet diese Stärke einen Nachweis, den das Profil nicht als vorhanden führt? */
@@ -92,8 +129,8 @@ export function isUnbackedQualificationClaim(
     ...qualifications.filter(q => q.status !== 'present').map(q => q.name)
   ];
 
-  if (notPresent.some(name => mentions(strength, name))) return true;
-  if (CERTIFICATE_CLAIM.test(strength) && !presentCertificates.some(q => mentions(strength, q.name))) return true;
+  if (notPresent.some(name => mentionsQualification(strength, name))) return true;
+  if (CERTIFICATE_CLAIM.test(strength) && !presentCertificates.some(q => mentionsQualification(strength, q.name))) return true;
   if (DEGREE_CLAIM.test(strength) && !hasPresentDegree) return true;
   return false;
 }
@@ -118,7 +155,8 @@ export function applyQualificationCheck(
   const relaxedGaps: string[] = [];
   const missingQualifications: MissingQualification[] = [];
   for (const gap of result.gaps.missingQualifications) {
-    if (present.some(q => sameQualification(gap.name, q.name))) {
+    // Nur gleiche Art: ein Zertifikat "Data Science" belegt keinen Abschluss "Data Science"
+    if (present.some(q => q.kind === gap.kind && sameQualification(gap.name, q.name))) {
       droppedGaps.push(gap.name);
       continue;
     }
@@ -127,7 +165,7 @@ export function applyQualificationCheck(
     missingQualifications.push({
       ...gap,
       mandatory: gap.mandatory && !relaxed,
-      inPreparation: inPreparation.some(q => sameQualification(gap.name, q.name))
+      inPreparation: inPreparation.some(q => q.kind === gap.kind && sameQualification(gap.name, q.name))
     });
   }
 
