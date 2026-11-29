@@ -10,8 +10,12 @@ import {
   resolveTextCut,
   textCutToStore
 } from '../../src/shared/textCut';
+import type { TextCutMarker } from '../../src/shared/types';
 
-const MARKERS = ['Interesse geweckt?', 'Ähnliche Jobs', 'Ähnliche Stellenanzeigen', 'Gehalts-Prognose', 'JOBSUCHENDE', 'Impressum'];
+const sub = (marker: string): TextCutMarker => ({ marker, lineStart: false });
+const lineStart = (marker: string): TextCutMarker => ({ marker, lineStart: true });
+
+const MARKERS = ['Interesse geweckt?', 'Ähnliche Jobs', 'Ähnliche Stellenanzeigen', 'Gehalts-Prognose', 'JOBSUCHENDE', 'Impressum'].map(sub);
 
 // Anzeige (lang genug, damit die Marker in der hinteren Hälfte liegen) + Rauschen
 const AD = 'IT-Spezialist DMS (m/w/d)\n' + 'Aufgaben und Profil. '.repeat(20) + '\nUnternehmens-Details\nAmadeus Fire AG\n';
@@ -46,7 +50,7 @@ describe('findTextCut', () => {
   it('liefert null ohne Treffer, ohne Marker oder bei leerem Text', () => {
     expect(findTextCut(AD, MARKERS)).toBeNull();
     expect(findTextCut(TEXT, [])).toBeNull();
-    expect(findTextCut(TEXT, [''])).toBeNull();
+    expect(findTextCut(TEXT, [sub('')])).toBeNull();
     expect(findTextCut('', MARKERS)).toBeNull();
   });
 
@@ -93,15 +97,70 @@ describe('getEffectiveText', () => {
   });
 });
 
-describe('textCutToStore (Formular)', () => {
-  it('übernimmt den Schnitt oder lässt ohne Marker die Regel gelten', () => {
-    expect(textCutToStore(TEXT, MARKERS, false)).toBe(AD.length);
-    expect(textCutToStore(AD, MARKERS, false)).toBeNull();
+describe('textCutToStore (Formular): nur die Entscheidung', () => {
+  it('Haken gesetzt → null (Regel gilt zur Lesezeit), keine eingefrorene Position', () => {
+    expect(textCutToStore(false)).toBeNull();
   });
 
-  it('bewusste Abwahl hat Vorrang, auch ohne passenden Marker', () => {
-    expect(textCutToStore(TEXT, MARKERS, true)).toBe(NO_TEXT_CUT);
-    expect(textCutToStore(AD, MARKERS, true)).toBe(NO_TEXT_CUT);
-    expect(textCutToStore(TEXT, [], true)).toBe(NO_TEXT_CUT);
+  it('abgewählt → 0', () => {
+    expect(textCutToStore(true)).toBe(NO_TEXT_CUT);
+  });
+});
+
+describe('Marker am Zeilenanfang ("Ähnliche ")', () => {
+  const ALL = [...MARKERS, lineStart('Ähnliche ')];
+  const tail = (line: string) => AD + line + '\nProjektingenieur (m/w/d)\nJena\n';
+
+  it('Job 485/509: "Ähnliche Ingenieur-Jobs" wird gekappt, Anzeige zeigt die Zeile', () => {
+    expect(findTextCut(tail('Ähnliche Ingenieur-Jobs'), ALL)).toEqual({ position: AD.length, marker: 'Ähnliche Ingenieur-Jobs' });
+    expect(findTextCut(tail('Ähnliche Ingenieur-Jobs'), MARKERS)).toBeNull(); // ohne neuen Marker kein Schnitt
+  });
+
+  it('weitere Portal-Varianten, auch mit Leerraum davor', () => {
+    for (const line of ['Ähnliche IT-Jobs', 'Ähnliche Stellen suchen:', '  Ähnliche Jobs in Düsseldorf']) {
+      expect(findTextCut(tail(line), ALL)?.position, line).toBe(AD.length + line.indexOf('Ähnliche'));
+    }
+  });
+
+  it('nicht mitten in der Zeile', () => {
+    const text = AD + 'Sie übernehmen Ähnliche Aufgaben im Team.\nKontakt: Frau Muster\n';
+    expect(findTextCut(text, ALL)).toBeNull();
+  });
+
+  it('sucht nach einem Treffer mitten in der Zeile weiter bis zum Zeilenanfang', () => {
+    const text = AD + 'Wir bieten Ähnliche Projekte.\nÄhnliche IT-Jobs\nfremd\n';
+    expect(findTextCut(text, ALL)).toEqual({ position: text.indexOf('\nÄhnliche IT-Jobs') + 1, marker: 'Ähnliche IT-Jobs' });
+  });
+
+  it('nicht in der vorderen Hälfte (XING-Navigation am Textanfang)', () => {
+    const text = 'Ähnliche Jobs\nStartseite\n' + 'Text der Anzeige. '.repeat(30);
+    expect(findTextCut(text, ALL)).toBeNull();
+  });
+
+  it('früherer Marker gewinnt, egal welcher Art', () => {
+    const text = AD + 'Gehalts-Prognose\n61.500 €\nÄhnliche IT-Jobs\nfremd\n';
+    expect(findTextCut(text, ALL)?.marker).toBe('Gehalts-Prognose');
+  });
+
+  it('gespeicherter Schnitt nennt die Zeile; Zeilenumbrüche CRLF', () => {
+    const text = AD.replace(/\n/g, '\r\n') + 'Ähnliche Ingenieur-Jobs\r\nfremd\r\n';
+    const position = text.indexOf('Ähnliche Ingenieur');
+    expect(resolveTextCut(text, null, ALL)).toEqual({ position, marker: 'Ähnliche Ingenieur-Jobs', source: 'rule' });
+    expect(resolveTextCut(text, position, ALL)).toEqual({ position, marker: 'Ähnliche Ingenieur-Jobs', source: 'stored' });
+    expect(getEffectiveText(text, null, ALL)).toBe(text.slice(0, position).trimEnd());
+  });
+
+  it('nennt die ganze Zeile, auch wenn sie lang ist (gekürzt wird erst in der Anzeige)', () => {
+    const line = 'Ähnliche Stellenanzeigen um Hamburg im Bundesland Hamburg und Umgebung';
+    expect(findTextCut(tail(line), [lineStart('Ähnliche ')])?.marker).toBe(line);
+  });
+
+  it('gleiche Stelle: Zeilenanfang-Marker gewinnt die Bezeichnung, der Schnitt bleibt', () => {
+    const line = 'Ähnliche Jobs in Düsseldorf';
+    // "Ähnliche Jobs" steht in der Liste vor "Ähnliche " und passt an derselben Stelle
+    expect(findTextCut(tail(line), ALL)).toEqual({ position: AD.length, marker: line });
+    expect(resolveTextCut(tail(line), AD.length, ALL)).toEqual({ position: AD.length, marker: line, source: 'stored' });
+    // ohne Zeilenanfang-Marker bleibt es beim Teilstring
+    expect(findTextCut(tail(line), MARKERS)?.marker).toBe('Ähnliche Jobs');
   });
 });

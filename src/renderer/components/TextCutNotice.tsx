@@ -24,7 +24,9 @@ export default function TextCutNotice({ text, cut, onToggle, proposedPosition }:
 
   const applied = cut.source !== 'disabled' && cut.position !== null;
   const tail = text.slice(position);
-  const markerText = cut.marker ?? tail.split('\n', 1)[0].slice(0, 40);
+  // Bezeichnung kommt ungekürzt (ganze Zeile bei Zeilenanfang-Markern); gekürzt wird nur hier
+  const rawMarker = cut.marker ?? tail.split('\n', 1)[0];
+  const markerText = rawMarker.length > 60 ? rawMarker.slice(0, 59) + '…' : rawMarker;
 
   return (
     <Alert severity={applied ? 'info' : 'warning'} sx={{ '& .MuiAlert-message': { width: '100%' } }}>

@@ -559,21 +559,17 @@ export default function JobAdd() {
     setIsSaving(true);
 
     try {
-      // Textschnitt: Ohne geladene Markerliste nur die bewusste Abwahl erhalten,
-      // sonst gilt zur Laufzeit die Regel (null).
+      // Textschnitt: Gespeichert wird nur die Entscheidung – abgewählt = 0,
+      // sonst null (die Regel gilt zur Lesezeit, neue Marker greifen auch hier).
       // Beim Bearbeiten mit unverändertem Text und unveränderter Auswahl nichts
-      // mitschicken: Der gespeicherte Schnitt bleibt (auch ohne geladene Liste).
+      // mitschicken: Ein gespeicherter Altbestand-Schnitt bleibt.
       const { textCutDisabled, ...fields } = formData;
       const cutUnchanged = isEditMode
         && fields.description === initialFormData.description
         && textCutDisabled === initialFormData.textCutDisabled;
       const payload = {
         ...fields,
-        fullTextCut: cutUnchanged
-          ? undefined
-          : cutMarkersLoaded
-            ? textCutToStore(fields.description, cutMarkers, textCutDisabled)
-            : (textCutDisabled ? NO_TEXT_CUT : null)
+        fullTextCut: cutUnchanged ? undefined : textCutToStore(textCutDisabled)
       };
       if (isEditMode && id) {
         // Update existing job
@@ -599,7 +595,7 @@ export default function JobAdd() {
       console.error('Failed to save job:', err);
       setIsSaving(false); // Re-enable save button on error
     }
-  }, [formData, initialFormData, cutMarkers, cutMarkersLoaded, isEditMode, id, updateJob, createJob, setIsDirty, navigate, clearExtractionResult]);
+  }, [formData, initialFormData, isEditMode, id, updateJob, createJob, setIsDirty, navigate, clearExtractionResult]);
 
   // Handle save – prüft beim Neuanlegen VOR dem Speichern auf sichere Dubletten
   // (blockierend). Mögliche Dubletten sind nicht blockierend (Hinweis im Formular).

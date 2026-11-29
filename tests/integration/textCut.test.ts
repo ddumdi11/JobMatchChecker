@@ -59,11 +59,13 @@ beforeEach(() => {
 });
 
 describe('Migration: Markerliste', () => {
-  it('legt die sechs Marker in fester Reihenfolge an, ohne Firmenangaben', () => {
-    expect(getTextCutMarkers()).toEqual([
-      'Interesse geweckt?', 'Ähnliche Jobs', 'Ähnliche Stellenanzeigen', 'Gehalts-Prognose', 'JOBSUCHENDE', 'Impressum'
+  it('legt die Marker in fester Reihenfolge an, "Ähnliche " nur am Zeilenanfang, ohne Firmenangaben', () => {
+    const markers = getTextCutMarkers();
+    expect(markers.map(m => m.marker)).toEqual([
+      'Interesse geweckt?', 'Ähnliche Jobs', 'Ähnliche Stellenanzeigen', 'Gehalts-Prognose', 'JOBSUCHENDE', 'Impressum', 'Ähnliche '
     ]);
-    expect(getTextCutMarkers()).not.toContain('Unternehmens-Details');
+    expect(markers.filter(m => m.lineStart).map(m => m.marker)).toEqual(['Ähnliche ']);
+    expect(markers.map(m => m.marker)).not.toContain('Unternehmens-Details');
   });
 });
 
@@ -125,6 +127,26 @@ describe('Verbraucher nutzen den bereinigten Text', () => {
     const data = getJobExportData(job.id);
     expect(data.fullText).toBe(AD.trimEnd());
     expect(data.fullText).not.toContain('Ähnliche Jobs');
+  });
+
+  it('Job 485/509: "Ähnliche Ingenieur-Jobs" wird über die DB-Markerliste gekappt', async () => {
+    const text = AD + 'Ähnliche Ingenieur-Jobs\nProjektingenieur (m/w/d)\nJena\n';
+    const job = await jobService.createJob(input({ fullText: text }));
+    expect(getJobExportData(job.id).fullText).toBe(AD.trimEnd());
+  });
+
+  it('bestätigter Schnitt aus dem Formular (null) bekommt neue Marker mit', async () => {
+    // Formular speichert nur die Entscheidung: Haken = null, keine eingefrorene Position
+    const text = AD + 'Ähnliche Ingenieur-Jobs\nProjektingenieur (m/w/d)\n';
+    const job = await jobService.createJob(input({ fullText: text, fullTextCut: null }));
+    expect(storedCut(job.id)).toBeNull();
+    getDatabase().prepare('DELETE FROM text_cut_markers WHERE marker = ?').run('Ähnliche ');
+    try {
+      expect(getEffectiveFullText({ full_text: text, full_text_cut: null })).toBe(text); // ohne Marker kein Schnitt
+    } finally {
+      getDatabase().prepare("INSERT INTO text_cut_markers (marker, line_start, sort_order) VALUES ('Ähnliche ', 1, 7)").run();
+    }
+    expect(getJobExportData(job.id).fullText).toBe(AD.trimEnd()); // Marker da → Schnitt greift sofort
   });
 
   it('Export bei bewusst keinem Schnitt: ganzer Text', async () => {

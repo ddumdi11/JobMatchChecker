@@ -13,7 +13,7 @@ interface Window {
     getJobSources: () => Promise<import('../shared/types').JobSourceOption[]>;
     getOrCreateJobSource: (name: string) => Promise<{ id: number; name: string }>;
     getJobStatusOptions: () => Promise<Array<{ value: string; label: string }>>;
-    getTextCutMarkers: () => Promise<string[]>;
+    getTextCutMarkers: () => Promise<import('../shared/types').TextCutMarker[]>;
     getQualifications: () => Promise<import('../shared/types').Qualification[]>;
     createQualification: (
       data: import('../shared/types').QualificationInput
