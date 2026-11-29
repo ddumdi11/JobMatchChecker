@@ -150,9 +150,17 @@ describe('Marker am Zeilenanfang ("Ähnliche ")', () => {
     expect(getEffectiveText(text, null, ALL)).toBe(text.slice(0, position).trimEnd());
   });
 
-  it('lange Zeile wird in der Anzeige gekürzt', () => {
-    const line = 'Ähnliche Jobs, die zu deinem Profil passen könnten – jetzt entdecken';
-    expect(findTextCut(tail(line), ALL)?.marker).toBe('Ähnliche Jobs');
-    expect(findTextCut(tail(line), [lineStart('Ähnliche ')])?.marker).toBe(line.slice(0, 39) + '…');
+  it('nennt die ganze Zeile, auch wenn sie lang ist (gekürzt wird erst in der Anzeige)', () => {
+    const line = 'Ähnliche Stellenanzeigen um Hamburg im Bundesland Hamburg und Umgebung';
+    expect(findTextCut(tail(line), [lineStart('Ähnliche ')])?.marker).toBe(line);
+  });
+
+  it('gleiche Stelle: Zeilenanfang-Marker gewinnt die Bezeichnung, der Schnitt bleibt', () => {
+    const line = 'Ähnliche Jobs in Düsseldorf';
+    // "Ähnliche Jobs" steht in der Liste vor "Ähnliche " und passt an derselben Stelle
+    expect(findTextCut(tail(line), ALL)).toEqual({ position: AD.length, marker: line });
+    expect(resolveTextCut(tail(line), AD.length, ALL)).toEqual({ position: AD.length, marker: line, source: 'stored' });
+    // ohne Zeilenanfang-Marker bleibt es beim Teilstring
+    expect(findTextCut(tail(line), MARKERS)?.marker).toBe('Ähnliche Jobs');
   });
 });

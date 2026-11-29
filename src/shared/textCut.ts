@@ -38,12 +38,22 @@ function indexOfMarker(text: string, m: TextCutMarker, from: number): number {
   return i;
 }
 
-/** Anzeige-Text: der Marker, bei Zeilenanfang-Markern die gefundene Zeile ("Ähnliche Ingenieur-Jobs") */
+/**
+ * Bezeichnung des Schnitts: der Marker, bei Zeilenanfang-Markern die ganze gefundene
+ * Zeile ("Ähnliche Ingenieur-Jobs"). Gekürzt wird erst in der Anzeige (TextCutNotice).
+ */
 function markerLabel(text: string, m: TextCutMarker, position: number): string {
   if (!m.lineStart) return m.marker;
   const lineEnd = text.indexOf('\n', position);
-  const line = text.slice(position, lineEnd < 0 ? undefined : lineEnd).trim();
-  return line.length > 40 ? line.slice(0, 39) + '…' : line;
+  return text.slice(position, lineEnd < 0 ? undefined : lineEnd).trim();
+}
+
+/**
+ * Passen mehrere Marker an derselben Stelle ("Ähnliche Jobs" und "Ähnliche "),
+ * gewinnt für die Bezeichnung der Zeilenanfang-Marker – er nennt die ganze Zeile.
+ */
+function preferLineStart(a: TextCutMarker, b: TextCutMarker): TextCutMarker {
+  return b.lineStart && !a.lineStart ? b : a;
 }
 
 /** Frühester Marker ab der Texthälfte, sonst null. */
@@ -56,8 +66,11 @@ export function findTextCut(
   for (const m of markers) {
     if (!m.marker) continue;
     const position = indexOfMarker(text, m, half);
-    if (position > 0 && (best === null || position < best.position)) {
+    if (position <= 0) continue;
+    if (best === null || position < best.position) {
       best = { position, m };
+    } else if (position === best.position) {
+      best = { position, m: preferLineStart(best.m, m) };
     }
   }
   return best ? { position: best.position, marker: markerLabel(text, best.m, best.position) } : null;
@@ -83,7 +96,9 @@ export function resolveTextCut(
     return { position: null, marker: null, source: 'disabled' };
   }
   if (typeof storedCut === 'number' && isValidStoredCut(t, storedCut)) {
-    const m = markers.find(x => x.marker && matchesAt(t, x, storedCut));
+    const m = markers
+      .filter(x => x.marker && matchesAt(t, x, storedCut))
+      .reduce<TextCutMarker | undefined>((a, b) => (a ? preferLineStart(a, b) : b), undefined);
     return { position: storedCut, marker: m ? markerLabel(t, m, storedCut) : null, source: 'stored' };
   }
   const found = findTextCut(t, markers);
