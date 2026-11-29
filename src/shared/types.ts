@@ -130,9 +130,17 @@ export interface JobStatusDefinition {
   color: 'default' | 'error' | 'info' | 'success' | 'warning';
 }
 
+/** Eintrag der Markerliste (Tabelle text_cut_markers) */
+export interface TextCutMarker {
+  marker: string;
+  /** true = zählt nur am Zeilenanfang ("Ähnliche " → "Ähnliche Ingenieur-Jobs") */
+  lineStart: boolean;
+}
+
 /** Welcher Textschnitt gilt (src/shared/textCut.ts) */
 export interface TextCutResolution {
   position: number | null;
+  /** Anzeige: Marker bzw. bei Zeilenanfang-Markern die gefundene Zeile */
   marker: string | null;
   // stored = gespeichert, rule = nach Markerliste, disabled = bewusst kein Schnitt, none = kein Marker
   source: 'stored' | 'rule' | 'disabled' | 'none';
