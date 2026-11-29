@@ -11,7 +11,7 @@
  */
 
 import { AiResponseTruncatedError, looksLikeTruncatedJson } from './aiTruncation';
-import type { MissingQualification, Qualification } from '../../shared/types';
+import type { MatchCategory, MissingQualification, Qualification } from '../../shared/types';
 
 /**
  * Obergrenzen für die Listen der Matching-Antwort. Gelten im Prompt UND als
@@ -31,7 +31,7 @@ export const MATCHING_LIMITS = {
  */
 export interface MatchingResult {
   matchScore: number;
-  matchCategory: 'perfect' | 'good' | 'needs_work' | 'poor';
+  matchCategory: MatchCategory;
   strengths: string[];
   gaps: {
     missingSkills: Array<{

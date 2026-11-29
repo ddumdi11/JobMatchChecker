@@ -6,7 +6,7 @@
  * (matching_results.model_category).
  */
 
-export type MatchCategory = 'perfect' | 'good' | 'needs_work' | 'poor';
+import type { MatchCategory } from './types';
 
 /**
  * Untergrenzen auf dem Endscore (jeweils einschließlich).

@@ -117,6 +117,9 @@ export function isValidRemoteWorkRange(range: Partial<RemoteWorkRange>): range i
 
 // Job Management Types (Feature 005)
 
+/** Kategorie eines Matching-Ergebnisses; Regel auf den Endscore: src/shared/matchCategory.ts */
+export type MatchCategory = 'perfect' | 'good' | 'needs_work' | 'poor';
+
 // Werte, Labels und Farben: src/shared/jobStatus.ts
 export type JobStatus = 'new' | 'interesting' | 'applied' | 'rejected' | 'outdated' | 'archived';
 

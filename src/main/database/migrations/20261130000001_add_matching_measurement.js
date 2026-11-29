@@ -14,7 +14,8 @@
  * stammt match_category noch vom Modell). Hashes und Temperatur bleiben NULL.
  */
 
-const ADJUSTED = /\[Score angepasst von (\d+)% auf \d+%/;
+// Zahlen so, wie der Erzeuger sie schreibt – auch mit Nachkommastellen ("68.5%")
+const ADJUSTED = /\[Score angepasst von (\d+(?:\.\d+)?)% auf \d+(?:\.\d+)?%/;
 
 exports.up = async function (knex) {
   await knex.schema.table('matching_results', (table) => {

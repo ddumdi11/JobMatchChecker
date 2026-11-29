@@ -4,7 +4,8 @@ import type {
   JobOffer as JobOfferType,
   JobFilters,
   JobSortConfig,
-  AIExtractionResult
+  AIExtractionResult,
+  MatchCategory
 } from '../../shared/types';
 
 // Re-export for convenience
@@ -17,7 +18,7 @@ export type { JobOfferType as JobOffer, JobFilters, JobSortConfig, AIExtractionR
 
 export interface MatchingResult {
   matchScore: number;
-  matchCategory: 'perfect' | 'good' | 'needs_work' | 'poor';
+  matchCategory: MatchCategory;
   strengths: string[];
   gaps: {
     missingSkills: Array<{

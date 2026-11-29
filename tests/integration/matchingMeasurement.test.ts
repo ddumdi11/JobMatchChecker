@@ -187,6 +187,8 @@ describe('Migration: Altbestand', () => {
       `);
       insert.run(jobId, 50, 'poor', 'Text. [Score angepasst von 68% auf 50% basierend auf Level-Gap-Analyse]');
       insert.run(jobId, 72, 'good', 'Text ohne Deckel.');
+      // Der Parser lässt Nachkommastellen durch, der Zusatz schreibt sie mit (Review #85)
+      insert.run(jobId, 50, 'poor', 'Text. [Score angepasst von 68.5% auf 50% basierend auf Level-Gap-Analyse]');
       await migration.up(knex);
     } finally {
       await knex.destroy();
@@ -197,7 +199,8 @@ describe('Migration: Altbestand', () => {
       .all(jobId) as Row[];
     expect(rows).toEqual([
       { match_score: 50, raw_score: 68, match_category: 'poor', model_category: null, temperature: null, prompt_hash: null },
-      { match_score: 72, raw_score: 72, match_category: 'good', model_category: 'good', temperature: null, prompt_hash: null }
+      { match_score: 72, raw_score: 72, match_category: 'good', model_category: 'good', temperature: null, prompt_hash: null },
+      { match_score: 50, raw_score: 68.5, match_category: 'poor', model_category: null, temperature: null, prompt_hash: null }
     ]);
   });
 });
