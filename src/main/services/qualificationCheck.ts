@@ -124,12 +124,21 @@ export function isUnbackedQualificationClaim(
   const present = qualifications.filter(q => q.status === 'present');
   const presentCertificates = present.filter(q => q.kind === 'certificate');
   const hasPresentDegree = present.some(q => q.kind === 'degree');
-  const notPresent = [
-    ...missing.map(m => m.name),
-    ...qualifications.filter(q => q.status !== 'present').map(q => q.name)
+  const notPresent: { name: string; kind: Qualification['kind'] }[] = [
+    ...missing.map(m => ({ name: m.name, kind: m.kind })),
+    ...qualifications.filter(q => q.status !== 'present').map(q => ({ name: q.name, kind: q.kind }))
   ];
 
-  if (notPresent.some(name => mentionsQualification(strength, name))) return true;
+  // Ein vorhandener Eintrag gleicher Identität deckt die Stärke trotzdem, wenn sie ihn nennt und
+  // gleiche Art hat (vorhandenes "CTFL" neben "… (CTFL)" in Vorbereitung) oder ausdrücklich seine
+  // Art behauptet (Zertifikat "Data Science" vorhanden, Abschluss "Data Science" fehlt).
+  const backedByPresent = (name: string, kind: Qualification['kind']) => present.some(p =>
+    sameQualification(p.name, name)
+    && mentionsQualification(strength, p.name)
+    && (p.kind === kind || (p.kind === 'certificate' ? CERTIFICATE_CLAIM : DEGREE_CLAIM).test(strength))
+  );
+
+  if (notPresent.some(n => mentionsQualification(strength, n.name) && !backedByPresent(n.name, n.kind))) return true;
   if (CERTIFICATE_CLAIM.test(strength) && !presentCertificates.some(q => mentionsQualification(strength, q.name))) return true;
   if (DEGREE_CLAIM.test(strength) && !hasPresentDegree) return true;
   return false;

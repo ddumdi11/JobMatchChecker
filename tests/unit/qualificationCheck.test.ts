@@ -133,6 +133,19 @@ describe('Review #82: gleiche Identität für Lücken und Stärken, Art muss pas
     expect(out.result.gaps.missingQualifications[0].inPreparation).toBe(false);
   });
 
+  it('vorhandenes Zertifikat deckt seine Stärke, auch wenn der gleichnamige Abschluss fehlt', () => {
+    const quals = [q(1, 'certificate', 'Data Science', 'present')];
+    const missing = [gap('Data Science', true, 'Abgeschlossenes Studium Data Science', 'degree')];
+    expect(isUnbackedQualificationClaim('Data Science-Zertifikat vorhanden', quals, missing)).toBe(false);
+    expect(isUnbackedQualificationClaim('Abgeschlossenes Studium Data Science', quals, missing)).toBe(true);
+  });
+
+  it('vorhanden schlägt gleichnamigen Eintrag in Vorbereitung', () => {
+    const both = [q(1, 'certificate', 'CTFL', 'present'), q(2, 'certificate', LONG, 'in_progress')];
+    expect(isUnbackedQualificationClaim('ISTQB CTFL-Zertifizierung vorhanden', both, [])).toBe(false);
+    expect(isUnbackedQualificationClaim('ISTQB CTFL-Zertifizierung vorhanden', [both[1]], [])).toBe(true);
+  });
+
   it('Lücke "Master" lässt die Stärke "Scrum Master" stehen', () => {
     expect(isUnbackedQualificationClaim('Erfahrung als Scrum Master', [], [gap('Master', true, undefined, 'degree')])).toBe(false);
   });
