@@ -11,6 +11,7 @@
  */
 
 import { AiResponseTruncatedError, looksLikeTruncatedJson } from './aiTruncation';
+import type { MissingQualification, Qualification } from '../../shared/types';
 
 /**
  * Obergrenzen für die Listen der Matching-Antwort. Gelten im Prompt UND als
@@ -21,7 +22,8 @@ import { AiResponseTruncatedError, looksLikeTruncatedJson } from './aiTruncation
 export const MATCHING_LIMITS = {
   missingSkills: 8,
   experienceGaps: 4,
-  recommendations: 5
+  recommendations: 5,
+  missingQualifications: 5
 } as const;
 
 /**
@@ -43,15 +45,46 @@ export interface MatchingResult {
       requiredYears: number;
       actualYears: number;
     }>;
+    /** Geforderte Zertifikate/Abschlüsse, die im Profil nicht vorhanden sind (ohne Level, nicht im Score-Deckel) */
+    missingQualifications: MissingQualification[];
   };
   recommendations: string[];
   reasoning: string;
 }
 
+const STATUS_LABELS: Record<Qualification['status'], string> = {
+  present: 'vorhanden',
+  in_progress: 'in Vorbereitung (zählt als NICHT vorhanden)'
+};
+
 /**
- * Build the matching prompt for AI-based job matching
+ * Block "Zertifikate und Abschlüsse" für den Prompt. Steht immer im Prompt,
+ * auch leer ("keine"), damit die KI nichts aus Skills ableitet.
  */
-export function buildMatchingPrompt(profile: any, skills: any[], preferences: any, job: any): string {
+export function formatQualificationsBlock(qualifications: readonly Qualification[]): string {
+  const list = (kind: Qualification['kind']) => {
+    const entries = qualifications.filter(q => q.kind === kind);
+    return entries.length === 0
+      ? ' keine'
+      : '\n' + entries.map(q => `  - ${q.name}: ${STATUS_LABELS[q.status]}`).join('\n');
+  };
+  return `Zertifikate:${list('certificate')}\nAbschlüsse:${list('degree')}`;
+}
+
+/**
+ * Build the matching prompt for AI-based job matching.
+ *
+ * Datensparsamkeit: Vom Profil geht nur an den Anbieter, was das Matching braucht
+ * (Standort, Skills, Zertifikate/Abschlüsse, Präferenzen) – kein Name, keine
+ * E-Mail-Adresse, keine Telefonnummer.
+ */
+export function buildMatchingPrompt(
+  profile: any,
+  skills: any[],
+  preferences: any,
+  job: any,
+  qualifications: readonly Qualification[] = []
+): string {
   // Format skills by category
   const skillsByCategory: Record<string, any[]> = {};
   skills.forEach(skill => {
@@ -102,12 +135,13 @@ export function buildMatchingPrompt(profile: any, skills: any[], preferences: an
   return `Du bist ein Experte für Job-Matching. Analysiere, wie gut das folgende Jobprofil zum Kandidatenprofil passt.
 
 **Kandidaten-Profil:**
-Name: ${profile.first_name} ${profile.last_name}
-${profile.email ? `Email: ${profile.email}` : ''}
-${profile.location ? `Standort: ${profile.location}` : ''}
+Standort: ${profile.location || 'nicht angegeben'}
 
 **Skills (${skills.length} insgesamt):**
 ${skillsText || 'Keine Skills angegeben'}
+
+**Zertifikate und Abschlüsse (vollständige Liste – nur diese gelten als Nachweis):**
+${formatQualificationsBlock(qualifications)}
 
 **Präferenzen:**
 ${preferences ? `
@@ -143,6 +177,9 @@ Gib eine strukturierte Analyse als JSON zurück mit folgenden Feldern:
     ],
     "experience_gaps": [
       {"area": "Team Lead", "required_years": 2, "actual_years": 0}
+    ],
+    "missing_qualifications": [
+      {"name": "ISTQB CTFL", "kind": "certificate" | "degree", "mandatory": true | false, "requirement": "Wortlaut der Anforderung aus der Anzeige"}
     ]
   },
   "recommendations": ["Empfehlung 1", "Empfehlung 2", ...],
@@ -153,6 +190,7 @@ Gib eine strukturierte Analyse als JSON zurück mit folgenden Feldern:
 - "missing_skills": höchstens ${MATCHING_LIMITS.missingSkills} Einträge – nur die für diese Stelle WICHTIGSTEN Lücken, nach Relevanz absteigend sortiert
 - "experience_gaps": höchstens ${MATCHING_LIMITS.experienceGaps} Einträge – die wichtigsten zuerst
 - "recommendations": höchstens ${MATCHING_LIMITS.recommendations} Einträge, jede Empfehlung in EINEM Satz
+- "missing_qualifications": höchstens ${MATCHING_LIMITS.missingQualifications} Einträge – Pflicht-Einträge zuerst
 - Lieber wenige aussagekräftige Einträge als eine vollständige Aufzählung
 
 **Bewertungskriterien (Gewichtung):**
@@ -228,6 +266,17 @@ WICHTIG: Beschreibe NIE ein Level 3-4 als "stark" oder "umfangreich". Sei ehrlic
 - Wenn Kandidat "Python 10 Jahre" hat → "Softwareentwicklung/Programmierung: 10 Jahre" Erfahrung
 - Nimm das MAXIMUM der relevanten Skill-Jahre für einen Erfahrungsbereich
 - Nur Erfahrungslücken angeben wenn wirklich KEINE relevanten Skill-Jahre vorhanden sind
+
+**Zertifikate und Abschlüsse (STRENG – Vorrang vor der semantischen Skill-Interpretation):**
+- Als Nachweis zählt NUR die Liste "Zertifikate und Abschlüsse" oben. Leite Zertifikate oder Abschlüsse NIE aus Skills, Skill-Jahren oder Tätigkeiten ab.
+- Nur Stand "vorhanden" erfüllt eine Anforderung. "in Vorbereitung" zählt als NICHT vorhanden.
+- In "strengths" ein Zertifikat oder einen Abschluss nur nennen, wenn er in der Liste mit Stand "vorhanden" steht – mit dem Namen aus der Liste.
+- Jedes geforderte Zertifikat und jeder geforderte Abschluss, den die Liste nicht als "vorhanden" führt, gehört in "missing_qualifications" (NICHT in "missing_skills").
+- Alternativen: Nennt die Anzeige mehrere Wege (z. B. "abgeschlossene Ausbildung oder Studium", "Studium der Informatik, Mathematik oder eine vergleichbare Ausbildung"), ist die Anforderung erfüllt, sobald EINER davon vorhanden ist – dann KEIN Eintrag. Fehlen alle, genau EIN Eintrag, der die Alternativen nennt.
+- "mandatory": true nur, wenn die Anzeige die Qualifikation ohne Ausweg voraussetzt (z. B. "Du verfügst über", "setzen voraus", "erforderlich", "zwingend", "Voraussetzung").
+- "mandatory": false bei "wünschenswert", "von Vorteil", "idealerweise", "gerne", "ein Plus" – und IMMER bei einer Öffnungsklausel wie "oder vergleichbare Qualifikation", "oder vergleichbare Berufserfahrung", "oder entsprechende Erfahrung", "o. Ä.".
+- "requirement": der Wortlaut der Anforderung aus der Anzeige, inklusive Alternativen und Zusätzen (höchstens 200 Zeichen).
+- Ein Studium (Bachelor, Master, Diplom) erfüllt die Anforderung "Studium". Nennt die Anzeige ein Fach, muss das Fach passen, außer eine Öffnungsklausel greift.
 
 **Allgemeine Regeln:**
 - Sei objektiv und ehrlich
@@ -308,11 +357,29 @@ export function parseMatchingResponse(text: string): MatchingResult {
             requiredYears: g?.required_years || 0,
             actualYears: g?.actual_years || 0
           }))
-        : []
+        : [],
+      missingQualifications: parseMissingQualifications(parsed.gaps?.missing_qualifications)
     },
     recommendations: Array.isArray(parsed.recommendations)
       ? parsed.recommendations.slice(0, MATCHING_LIMITS.recommendations)
       : [],
     reasoning: parsed.reasoning || 'Keine Begründung verfügbar'
   };
+}
+
+/** missing_qualifications defensiv lesen: nur Einträge mit Namen, Pflicht nur bei explizitem true */
+function parseMissingQualifications(raw: unknown): MissingQualification[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((g: any) => g && typeof g.name === 'string' && g.name.trim() !== '')
+    .slice(0, MATCHING_LIMITS.missingQualifications)
+    .map((g: any) => ({
+      name: g.name.trim(),
+      kind: g.kind === 'degree' ? 'degree' : 'certificate',
+      mandatory: g.mandatory === true,
+      inPreparation: false,
+      ...(typeof g.requirement === 'string' && g.requirement.trim()
+        ? { requirement: g.requirement.trim().slice(0, 300) }
+        : {})
+    }));
 }

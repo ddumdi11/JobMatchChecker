@@ -17,6 +17,10 @@ contextBridge.exposeInMainWorld('api', {
   getJobStatusOptions: () => ipcRenderer.invoke('getJobStatusOptions'),
   bulkUpdateJobStatus: (jobIds: number[], status: string) => ipcRenderer.invoke('bulkUpdateJobStatus', jobIds, status),
   getTextCutMarkers: () => ipcRenderer.invoke('getTextCutMarkers'),
+  getQualifications: () => ipcRenderer.invoke('getQualifications'),
+  createQualification: (data: any) => ipcRenderer.invoke('createQualification', data),
+  updateQualification: (id: number, data: any) => ipcRenderer.invoke('updateQualification', id, data),
+  deleteQualification: (id: number) => ipcRenderer.invoke('deleteQualification', id),
   extractJobFields: (text: string) => ipcRenderer.invoke('extractJobFields', text),
 
   // Merge operations (Issue #28)

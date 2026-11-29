@@ -14,6 +14,15 @@ interface Window {
     getOrCreateJobSource: (name: string) => Promise<{ id: number; name: string }>;
     getJobStatusOptions: () => Promise<Array<{ value: string; label: string }>>;
     getTextCutMarkers: () => Promise<string[]>;
+    getQualifications: () => Promise<import('../shared/types').Qualification[]>;
+    createQualification: (
+      data: import('../shared/types').QualificationInput
+    ) => Promise<import('../shared/types').Qualification>;
+    updateQualification: (
+      id: number,
+      data: import('../shared/types').QualificationInput
+    ) => Promise<import('../shared/types').Qualification>;
+    deleteQualification: (id: number) => Promise<void>;
     bulkUpdateJobStatus: (
       jobIds: number[],
       status: import('../shared/types').JobStatus

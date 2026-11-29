@@ -13,6 +13,7 @@ import * as importService from '../services/importService';
 import * as skillsImportService from '../services/skillsImportService';
 import * as exportService from '../services/exportService';
 import { getTextCutMarkers } from '../services/textCutService';
+import * as qualificationService from '../services/qualificationService';
 import * as aiProviderService from '../services/aiProviderService';
 
 const store = new Store();
@@ -104,6 +105,43 @@ export function registerIpcHandlers() {
       return getTextCutMarkers();
     } catch (error: any) {
       log.error('Error in getTextCutMarkers:', error);
+      throw error;
+    }
+  });
+
+  // Zertifikate und Abschlüsse (Profil)
+  ipcMain.handle('getQualifications', async () => {
+    try {
+      return qualificationService.getQualifications();
+    } catch (error: any) {
+      log.error('Error in getQualifications:', error);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('createQualification', async (_, data) => {
+    try {
+      return qualificationService.createQualification(data);
+    } catch (error: any) {
+      log.error('Error in createQualification:', error);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('updateQualification', async (_, id: number, data) => {
+    try {
+      return qualificationService.updateQualification(id, data);
+    } catch (error: any) {
+      log.error('Error in updateQualification:', error);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('deleteQualification', async (_, id: number) => {
+    try {
+      qualificationService.deleteQualification(id);
+    } catch (error: any) {
+      log.error('Error in deleteQualification:', error);
       throw error;
     }
   });
@@ -506,6 +544,9 @@ export function registerIpcHandlers() {
   ipcMain.handle(IPC_CHANNELS.DB_RESTORE, async (_, backupPath) => {
     try {
       await restoreDatabase(backupPath);
+      // Ein älteres Backup kennt neuere Tabellen/Spalten nicht (z. B. qualifications) –
+      // sonst scheitert das nächste Matching bis zum Neustart der App.
+      await runMigrations();
       return { success: true };
     } catch (error) {
       log.error('Error restoring backup:', error);

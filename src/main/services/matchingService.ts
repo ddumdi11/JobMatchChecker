@@ -12,6 +12,8 @@ import {
 } from './matchingSelection';
 import { formatJobRef } from '../../shared/formatUtils';
 import { getEffectiveFullText } from './textCutService';
+import { getQualifications } from './qualificationService';
+import { applyQualificationCheck } from './qualificationCheck';
 import type { BulkMatchResult } from '../../shared/types';
 
 export type { MatchingResult } from './matchingPrompt';
@@ -34,6 +36,8 @@ export async function matchJob(jobId: number): Promise<MatchingResult> {
       ORDER BY sc.sort_order, s.name
     `).all() as any[];
     const preferences = db.prepare('SELECT * FROM user_preferences WHERE id = 1').get() as any;
+    // Zertifikate/Abschlüsse: einzige Quelle für Nachweise (nie aus Skills ableiten)
+    const qualifications = getQualifications();
 
     log.info(`Loaded profile: ${profile?.first_name} ${profile?.last_name}`);
     log.info(`Loaded ${skills.length} skills from database`);
@@ -59,7 +63,7 @@ export async function matchJob(jobId: number): Promise<MatchingResult> {
     const prompt = buildMatchingPrompt(profile, skills, preferences, {
       ...job,
       full_text: getEffectiveFullText(job)
-    });
+    }, qualifications);
 
     // 4. Call AI via provider abstraction
     log.info('Calling AI for job matching...');
@@ -87,8 +91,20 @@ export async function matchJob(jobId: number): Promise<MatchingResult> {
       throw parseError;
     }
 
-    // 5b. Plausibility check: validate score against reported gaps
-    const result = validateAndAdjustScore(rawResult);
+    // 5b. Nachweise gegen das Profil prüfen: unbelegte Zertifikats-/Abschluss-Stärken verwerfen
+    const checked = applyQualificationCheck(rawResult, qualifications);
+    if (checked.discardedStrengths.length > 0) {
+      log.warn(`Job ${jobId}: ${checked.discardedStrengths.length} Stärke(n) verworfen (Nachweis nicht im Profil):`, checked.discardedStrengths);
+    }
+    if (checked.droppedGaps.length > 0) {
+      log.info(`Job ${jobId}: Lücke(n) entfallen, laut Profil vorhanden:`, checked.droppedGaps);
+    }
+    if (checked.relaxedGaps.length > 0) {
+      log.info(`Job ${jobId}: keine Pflicht (Öffnungsklausel/Kann-Formulierung):`, checked.relaxedGaps);
+    }
+
+    // 5c. Plausibility check: validate score against reported gaps
+    const result = validateAndAdjustScore(checked.result);
 
     // 6. Save to matching_results table (store actual model used)
     db.prepare(`
@@ -284,6 +300,11 @@ export function getRematchableJobCount(): number {
   return countJobsForBulkMatching(getDatabase(), true);
 }
 
+/** Ältere Ergebnisse (vor PR 1) haben keine missingQualifications */
+function withQualificationGaps(gaps: any): any {
+  return { ...gaps, missingQualifications: Array.isArray(gaps?.missingQualifications) ? gaps.missingQualifications : [] };
+}
+
 /**
  * Get matching history for a job
  * @param jobId - ID of the job
@@ -305,7 +326,7 @@ export function getMatchingHistory(jobId: number): any[] {
       matchScore: h.match_score,
       matchCategory: h.match_category,
       strengths: JSON.parse(h.strengths || '[]'),
-      gaps: JSON.parse(h.gap_analysis || '{"missingSkills":[],"experienceGaps":[]}'),
+      gaps: withQualificationGaps(JSON.parse(h.gap_analysis || '{"missingSkills":[],"experienceGaps":[]}')),
       recommendations: [], // Not stored in current schema
       reasoning: h.ai_reasoning || '',
       createdAt: h.created_at,
