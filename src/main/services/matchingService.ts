@@ -1,9 +1,11 @@
 import { getDatabase } from '../database/db';
 import * as log from 'electron-log';
 import { sendPrompt } from './aiProviderService';
-import { TIMEOUT_MATCHING_MS, MATCHING_MAX_TOKENS } from '../../shared/constants';
+import { TIMEOUT_MATCHING_MS, MATCHING_MAX_TOKENS, MATCHING_TEMPERATURE } from '../../shared/constants';
 import { AiResponseTruncatedError } from './aiTruncation';
-import { buildMatchingPrompt, parseMatchingResponse, type MatchingResult } from './matchingPrompt';
+import { buildMatchingPrompt, buildProfileBlock, parseMatchingResponse, type MatchingResult } from './matchingPrompt';
+import { fingerprint, matchingTemplateFingerprint, matchingTemplateSample } from './promptFingerprint';
+import { categoryForScore } from '../../shared/matchCategory';
 import { runMatchingBatch } from './matchingBatch';
 import {
   selectJobsForBulkMatching,
@@ -64,12 +66,16 @@ export async function matchJob(jobId: number): Promise<MatchingResult> {
       ...job,
       full_text: getEffectiveFullText(job)
     }, qualifications);
+    // Fingerabdrücke: gleiche Eingabe ↔ gleicher Hash (Messreihen trennen)
+    const promptHash = fingerprint(prompt);
+    const profileHash = fingerprint(buildProfileBlock(profile, skills, preferences, qualifications));
+    const promptId = getMatchingPromptId();
 
     // 4. Call AI via provider abstraction
     log.info('Calling AI for job matching...');
     const aiResponse = await sendPrompt(
       [{ role: 'user', content: prompt }],
-      { maxTokens: MATCHING_MAX_TOKENS, timeoutMs: TIMEOUT_MATCHING_MS }
+      { maxTokens: MATCHING_MAX_TOKENS, timeoutMs: TIMEOUT_MATCHING_MS, temperature: MATCHING_TEMPERATURE }
     );
 
     // 4b. Abgeschnittene Antwort (Token-Limit) → gezielter Fehler, kein Parse-Versuch
@@ -104,24 +110,33 @@ export async function matchJob(jobId: number): Promise<MatchingResult> {
     }
 
     // 5c. Plausibility check: validate score against reported gaps
-    const result = validateAndAdjustScore(checked.result);
+    const adjusted = validateAndAdjustScore(checked.result);
+
+    // 5d. Kategorie aus einer Regel auf den Endscore (die des Modells nur zum Vergleich)
+    const result: MatchingResult = { ...adjusted, matchCategory: categoryForScore(adjusted.matchScore) };
 
     // 6. Save to matching_results table (store actual model used)
     db.prepare(`
       INSERT INTO matching_results (
         job_id, prompt_id, match_score, match_category,
         gap_analysis, strengths, ai_reasoning,
-        api_model, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        api_model, raw_score, model_category, temperature,
+        prompt_hash, profile_hash, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     `).run(
       jobId,
-      1, // Default prompt ID
+      promptId,
       result.matchScore,
       result.matchCategory,
       JSON.stringify(result.gaps),
       JSON.stringify(result.strengths),
       result.reasoning,
-      aiResponse.model
+      aiResponse.model,
+      rawResult.matchScore,
+      rawResult.matchCategory,
+      MATCHING_TEMPERATURE,
+      promptHash,
+      profileHash
     );
 
     // 7. Update match_score in job_offers table
@@ -139,6 +154,27 @@ export async function matchJob(jobId: number): Promise<MatchingResult> {
     log.error('Error in matchJob:', error);
     throw error;
   }
+}
+
+/**
+ * prompt_id der aktuellen Prompt-Vorlage. Jede Fassung der Vorlage (erkannt am
+ * Fingerabdruck) bekommt einen eigenen Eintrag in matching_prompts, mit der Vorlage
+ * samt Beispieldaten als prompt_text. Vorher war prompt_id immer 1.
+ */
+function getMatchingPromptId(): number {
+  const db = getDatabase();
+  const version = `tpl-${matchingTemplateFingerprint()}`;
+  const existing = db.prepare('SELECT id FROM matching_prompts WHERE version = ?').get(version) as { id: number } | undefined;
+  if (existing) return existing.id;
+
+  const id = db.transaction(() => {
+    db.prepare('UPDATE matching_prompts SET is_active = 0').run();
+    return Number(db.prepare(
+      'INSERT INTO matching_prompts (name, prompt_text, is_active, version) VALUES (?, ?, 1, ?)'
+    ).run('Matching-Prompt (Vorlage im Code)', matchingTemplateSample(), version).lastInsertRowid);
+  })();
+  log.info(`Neue Fassung der Matching-Vorlage registriert: ${version} (prompt_id ${id})`);
+  return id;
 }
 
 /**
@@ -190,16 +226,10 @@ function validateAndAdjustScore(result: MatchingResult): MatchingResult {
       `${gapCount} gaps reported)`
     );
 
-    // Adjust category to match new score
-    let adjustedCategory = result.matchCategory;
-    if (adjustedScore >= 80) adjustedCategory = 'good';
-    else if (adjustedScore >= 55) adjustedCategory = 'needs_work';
-    else adjustedCategory = 'poor';
-
+    // Kategorie setzt matchJob danach für alle Ergebnisse aus categoryForScore
     return {
       ...result,
       matchScore: adjustedScore,
-      matchCategory: adjustedCategory,
       reasoning: result.reasoning +
         ` [Score angepasst von ${result.matchScore}% auf ${adjustedScore}% basierend auf Level-Gap-Analyse]`
     };
@@ -330,7 +360,14 @@ export function getMatchingHistory(jobId: number): any[] {
       recommendations: [], // Not stored in current schema
       reasoning: h.ai_reasoning || '',
       createdAt: h.created_at,
-      apiModel: h.api_model
+      apiModel: h.api_model,
+      // Messbarkeit (Teil 2a); beim Altbestand per Migration nachgetragen bzw. NULL
+      rawScore: h.raw_score ?? h.match_score,
+      modelCategory: h.model_category ?? null,
+      temperature: h.temperature ?? null,
+      promptId: h.prompt_id,
+      promptHash: h.prompt_hash ?? null,
+      profileHash: h.profile_hash ?? null
     }));
 
   } catch (error: any) {
