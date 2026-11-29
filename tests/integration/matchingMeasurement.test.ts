@@ -125,6 +125,22 @@ describe('matchJob speichert die Messgrößen', () => {
     expect(row.match_category).toBe('needs_work'); // Grenzen 85/70/55: 68 ist noch nicht good
   });
 
+  it('fehlt die Kategorie in der Antwort, bleibt model_category leer (Review #85)', async () => {
+    createProfile();
+    const jobId = createJob();
+    sendPrompt.mockResolvedValue({
+      content: JSON.stringify({
+        match_score: 72, strengths: [],
+        gaps: { missing_skills: [], experience_gaps: [] }, recommendations: [], reasoning: 'ok'
+      }),
+      model: 'test-model', truncated: false
+    });
+    await matchJob(jobId);
+    const row = lastRow(jobId);
+    expect(row.model_category).toBeNull();
+    expect(row.match_category).toBe('good');
+  });
+
   it('gleiche Eingabe → gleiche Hashes; Profiländerung ändert Profil- und Prompt-Hash', async () => {
     createProfile();
     const jobId = createJob();

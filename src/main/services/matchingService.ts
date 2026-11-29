@@ -133,7 +133,7 @@ export async function matchJob(jobId: number): Promise<MatchingResult> {
       result.reasoning,
       aiResponse.model,
       rawResult.matchScore,
-      rawResult.matchCategory,
+      rawResult.modelCategory ?? null,
       MATCHING_TEMPERATURE,
       promptHash,
       profileHash

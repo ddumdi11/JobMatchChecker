@@ -32,6 +32,12 @@ export const MATCHING_LIMITS = {
 export interface MatchingResult {
   matchScore: number;
   matchCategory: MatchCategory;
+  /**
+   * Kategorie, die das Modell selbst genannt hat; null, wenn sie fehlt oder kein
+   * gültiger Wert ist. Nur vom Parser gesetzt, wird als model_category gespeichert
+   * (Score-Qualität, Teil 2a). Der Standard von matchCategory darf dort nicht landen.
+   */
+  modelCategory?: MatchCategory | null;
   strengths: string[];
   gaps: {
     missingSkills: Array<{
@@ -51,6 +57,8 @@ export interface MatchingResult {
   recommendations: string[];
   reasoning: string;
 }
+
+const MODEL_CATEGORIES: readonly unknown[] = ['perfect', 'good', 'needs_work', 'poor'] satisfies MatchCategory[];
 
 const STATUS_LABELS: Record<Qualification['status'], string> = {
   present: 'vorhanden',
@@ -354,6 +362,7 @@ export function parseMatchingResponse(text: string): MatchingResult {
   return {
     matchScore: Math.min(100, Math.max(0, parsed.match_score || 0)),
     matchCategory: parsed.match_category || 'needs_work',
+    modelCategory: MODEL_CATEGORIES.includes(parsed.match_category) ? parsed.match_category : null,
     strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
     gaps: {
       missingSkills: Array.isArray(parsed.gaps?.missing_skills)
