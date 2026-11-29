@@ -10,11 +10,12 @@ export type MatchCategory = 'perfect' | 'good' | 'needs_work' | 'poor';
 
 /**
  * Untergrenzen auf dem Endscore (jeweils einschließlich).
- * VORLÄUFIG: Die Grenzen legt Thorsten mit den Zahlen aus 2a fest.
+ * Vorläufig nach den Score-Bändern des Prompts (85–100 / 70–84 / 55–69 / darunter),
+ * Entscheidung Thorsten + Architektur. Nach Teil 2c mit den neuen Endscores erneut prüfen.
  */
 export const MATCH_CATEGORY_THRESHOLDS = {
-  perfect: 90,
-  good: 80,
+  perfect: 85,
+  good: 70,
   needs_work: 55
 } as const;
 

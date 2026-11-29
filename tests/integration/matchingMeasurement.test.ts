@@ -122,7 +122,7 @@ describe('matchJob speichert die Messgrößen', () => {
     expect(row.raw_score).toBe(68);
     expect(row.match_score).toBe(68);
     expect(row.model_category).toBe('good');
-    expect(row.match_category).toBe('needs_work'); // vorläufige Grenzen 90/80/55
+    expect(row.match_category).toBe('needs_work'); // Grenzen 85/70/55: 68 ist noch nicht good
   });
 
   it('gleiche Eingabe → gleiche Hashes; Profiländerung ändert Profil- und Prompt-Hash', async () => {
