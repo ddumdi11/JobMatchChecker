@@ -4,7 +4,7 @@
 
 **Finde den perfekten Job – mit KI-Unterstützung**
 
-*Stellenangebote erfassen, analysieren und matchen – alles lokal auf deinem Rechner*
+*Stellenangebote erfassen, analysieren und matchen – deine Daten liegen lokal auf deinem Rechner*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Electron](https://img.shields.io/badge/Electron-38.2-blue.svg)](https://www.electronjs.org/)
@@ -25,7 +25,7 @@
 | Stellenangebote überall verstreut | Zentrale Verwaltung in einer App |
 | "Passt der Job zu mir?" | AI-Matching mit Score (0-100%) |
 | "Was fehlt mir noch?" | Gap-Analyse zeigt Lücken auf |
-| Daten in der Cloud? | 100% lokal – deine Daten bleiben bei dir |
+| Daten in der Cloud? | Lokal in SQLite – nur für die KI-Analyse geht der nötige Inhalt an den gewählten Anbieter |
 
 ---
 
@@ -38,7 +38,7 @@
 - **CSV-Import** – Bulk-Import mit automatischer Duplikaterkennung und Merge-Dialog
 - **Skills-Import** – CSV/JSON-Import mit Konfliktauflösung und Future Skills Framework
 - **Export** – Einzeln oder Bulk als PDF, Markdown oder ZIP (Markdown + JSON)
-- **Privacy First** – Alle Daten lokal in SQLite, kein Cloud-Sync
+- **Privacy First** – Alle Daten lokal in SQLite, kein Cloud-Sync; an den KI-Anbieter gehen nur Stellentext und Profilangaben für Analyse und Matching
 
 ---
 
@@ -209,7 +209,7 @@ Siehe [WORKFLOW_VISION.md](./WORKFLOW_VISION.md) für das vollständige Ökosyst
 - **API Keys**: Im App-internen Store gespeichert
 - **SQL Injection**: Verhindert durch Knex.js Prepared Statements
 - **XSS**: Mitigiert durch React's automatisches Escaping
-- **Daten**: Vollständig lokal, kein Cloud-Sync
+- **Daten**: Lokal gespeichert, kein Cloud-Sync; für KI-Analyse und Matching gehen Stellentext und Profilangaben an den gewählten Anbieter
 - **Backups**: Datenbank-Backup & Restore integriert
 
 ---

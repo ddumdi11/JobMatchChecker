@@ -20,7 +20,6 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'jmc-shots-'));
 const dbPath = path.join(work, 'mock.db');
 const electron = require(path.join(root, 'node_modules/electron'));
 const puppeteer = require(path.join(root, 'node_modules/puppeteer'));
-const PORT = 9333;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function launchApp() {
@@ -28,8 +27,20 @@ function launchApp() {
   // dotenv überschreibt keine vorhandenen Variablen, eine .env im Projekt greift also nicht.
   const env = { ...process.env, DB_PATH: dbPath, NODE_ENV: 'production', ANTHROPIC_API_KEY: '', OPENROUTER_API_KEY: '' };
   for (const k of ['ELECTRON_RENDERER_URL', 'ELECTRON_RUN_AS_NODE']) delete env[k];
-  return spawn(electron, ['.', `--user-data-dir=${path.join(work, 'userdata')}`, `--remote-debugging-port=${PORT}`, '--lang=de'],
-    { cwd: root, env, stdio: 'ignore' });
+  // Port 0: freier Port; Puppeteer verbindet sich nur mit dem Endpunkt, den diese Instanz
+  // selbst meldet – nie mit einer anderen Electron-Sitzung, die zufällig debuggbar ist.
+  const child = spawn(electron, ['.', `--user-data-dir=${path.join(work, 'userdata')}`, '--remote-debugging-port=0', '--lang=de'],
+    { cwd: root, env, stdio: ['ignore', 'ignore', 'pipe'] });
+  child.wsEndpoint = new Promise((resolve, reject) => {
+    let buf = '';
+    child.stderr.on('data', (d) => {
+      buf += d;
+      const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (m) resolve(m[1]);
+    });
+    child.on('exit', (code) => reject(new Error(`App beendet (Code ${code}), bevor DevTools bereit war`)));
+  });
+  return child;
 }
 
 function stop(child) {
@@ -39,10 +50,11 @@ function stop(child) {
   } catch { /* schon beendet */ }
 }
 
-async function connect() {
+async function connect(app) {
+  const browserWSEndpoint = await app.wsEndpoint;
   for (let i = 0; i < 60; i++) {
     try {
-      const browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null });
+      const browser = await puppeteer.connect({ browserWSEndpoint, defaultViewport: null });
       const page = (await browser.pages()).find((p) => p.url().includes('index.html'));
       if (page) return { browser, page };
       browser.disconnect();
@@ -132,7 +144,7 @@ Gehalt: 4.800 – 6.200 € brutto/Monat`;
   console.log('Mock-DB:', dbPath);
   let app = launchApp();
   try {
-    await connect().then(({ browser }) => browser.disconnect()); // Migrationen sind gelaufen
+    await connect(app).then(({ browser }) => browser.disconnect()); // Migrationen sind gelaufen
   } finally {
     stop(app);
   }
@@ -142,7 +154,7 @@ Gehalt: 4.800 – 6.200 € brutto/Monat`;
 
   app = launchApp();
   try {
-    const { browser, page } = await connect();
+    const { browser, page } = await connect(app);
     await sleep(1500);
     await capture(page);
     browser.disconnect();
