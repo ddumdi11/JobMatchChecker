@@ -1,11 +1,11 @@
 # RESUME — JobMatchChecker
 
-**Stand:** 2026-11-29
+**Stand:** 2026-11-30
 **Rollen:** Claude (Architekt) → Thorsten (Supervisor/Relay) → Kurt (Implementierung; seit 11/2026 Opus 5.5 in T3 Code, vorher Claude Code CLI)
 
 ## Repo-Zustand
 
-- `main` sauber, CI grün (`test` + `nanobot-tool`). Keine offenen PRs, keine weiteren Remote-Branches.
+- `main` sauber, CI grün (`test` + `nanobot-tool`). Keine offenen PRs, keine weiteren Remote-Branches, keine Worktrees.
 - Zuletzt gemerged (seit Snapshot 07/2026):
   - **#66** Dual-URL-Rückkanal: `source_url` (roher Original-Link, nie bereinigt) + `message_id` für das nanobot-Matching; `url` bleibt Anzeige-/Dedup-URL.
   - **#67** Node 20 vereinheitlicht · **#68** Contract-Tests auf Handler-Schicht umklassifiziert (laufen jetzt in CI) · **#69** Task-Scheduler-tauglicher Export-Wrapper · **#70** `nanobot:install` auf `npm ci`.
@@ -17,16 +17,25 @@
   - **#80** „n“ und Ctrl+N öffnen „Neuer Job“ auch bei fokussiertem Kästchen (`shortcutFocus.ts`); Entf/Backspace bleiben dort gesperrt. In der App geprüft.
   - **#81** Rauschen am Textende kappen (Werkstatt-Auftrag Score-Qualität, PR 3 von 3): Rohtext bleibt, gespeichert wird nur `job_offers.full_text_cut` (NULL = nie bewertet → Regel zur Lesezeit, 0 = bewusst kein Schnitt, >0 = Schnitt). Regel: frühester Marker aus Tabelle `text_cut_markers` in der hinteren Texthälfte (`src/shared/textCut.ts`). Matching und MD/PDF-Export bekommen den bereinigten Text; Formular zeigt Hinweis + „Schnitt anwenden“, Detailansicht den Schnitt. „Unternehmens-Details“ ist bewusst kein Marker (nur Fremdes kappen). Bestandsjobs nicht neu gematcht. Erster Merge-Stand: 116 von 323 Jobs mit Marker.
   - **#82** Zertifikate und Abschlüsse nur aus dem Profil (Score-Qualität, PR 1): Tabelle `qualifications` (Art Zertifikat/Abschluss, Stand vorhanden/in Vorbereitung), Profil-Tab „Zertifikate & Abschlüsse“. Prompt listet sie immer („keine“ bei leerer Liste), Regeln für Alternativen und Öffnungsklauseln; KI meldet `missing_qualifications` mit Pflicht-Kennzeichen und Wortlaut, ohne Einfluss auf den Score-Deckel. Code-Prüfung danach (`qualificationCheck.ts`): Stärken mit nicht vorhandenem Nachweis verwerfen (Hinweis in der Begründung), Öffnungsklausel/Kann-Formulierung nimmt Pflicht zurück, Abgleich nur bei gleicher Art. Chip „Pflicht fehlt“ in Detailansicht und Export. Datensparsamkeit: Name und E-Mail nicht mehr im Prompt. Backup-Wiederherstellung führt jetzt Migrationen aus.
+  - **#83** Textschnitt-Folge: Marker mit `line_start` (nur am Zeilenanfang, neuer Marker „Ähnliche “ für „Ähnliche Ingenieur-Jobs“ u. Ä.), Label zeigt die ganze Zeile. Formular speichert nur noch die Entscheidung (NULL = Regel, 0 = kein Schnitt) statt die Position einzufrieren. 11 Bestandsjobs schneiden dadurch früher (u. a. Job 485). Job 509 hat Schnitt aus (0), Löschen entscheidet Thorsten.
+  - **#85** Matching messbar (Score-Qualität, PR 2a): `matching_results` speichert `raw_score`, `model_category`, `temperature`, `prompt_hash`, `profile_hash`; `prompt_id` zeigt auf die automatisch registrierte Vorlage `tpl-<Fingerabdruck>` (`promptFingerprint.ts`). Temperatur 0 (`MATCHING_TEMPERATURE`). Kategorie nur noch aus der Regel auf den Endscore (`src/shared/matchCategory.ts`, vorläufig 85/70/55), die des Modells nur zum Vergleich (NULL, wenn das Modell keine gültige nennt). Migration hat den Altbestand nachgetragen (543 Ergebnisse, 179 gedeckelt). `buildProfileBlock` aus `buildMatchingPrompt` herausgelöst (Ausgabe byte-gleich).
+  - **#86** Landing Page (GitHub Pages, `docs/`) auf Stand 11/2026 mit Open-Graph-Vorschau (`og-image.jpg` 1200×627). Alle Screenshots aus Mockdaten (Testi Testarossa, Testville): `npx electron-vite build && node scripts/screenshots/capture.cjs` (eigene Temp-DB und eigenes Benutzerverzeichnis, kein API-Key). Texte unterscheiden jetzt „lokal gespeichert“ von „an den KI-Anbieter gesendet“.
+- Offenes Issue **#84** „Tägliche Nutzung von der Entwicklung trennen“ (Dev-App läuft aus dem Arbeitsordner, Migrationen greifen sofort): Umsetzung nach Score-Qualität Teil 2.
 
 ## Laufender Auftrag: Score-Qualität (Werkstatt, Reihenfolge PR 3 → 1 → 2)
 
 - Messjob: Job 328 — IT-Spezialist DMS (Amadeus Fire), Vergleich Job 508 (dieselbe Anzeige ohne Rauschen). Messung 28.11. vor #81: Job 328 roh 52/52/48/52/52, Job 508 roh 6× 68, Endscore 65/50 schwankt allein durch den Score-Deckel. Abnahme #81: Job 328 roh ≥ 64.
 - PR 3 = #81 gemergt. Abnahme verfehlt: Job 328 nach #81 roh 58/58/52/62/62 (Ø 58,4).
-- PR 1 = #82 gemergt (29.11.). Offene Abnahme: Job 491 — Senior Softwaretester:in (BMS Consulting) neu matchen, erwartet CTFL als Pflicht-Lücke, nicht als Stärke.
+- PR 1 = #82 gemergt (29.11.), abgenommen (siehe unten).
 - Messung Kontrolljob 510 (Text von 508 + Firmenblock) und Job 508, beide mit dem Prompt aus #82 und leerem Nachweis-Profil: 510 roh 62/58/52/52/52 (Ø 55,2), 508 roh 52/58/52/52/52/62/62/58/52/62/52 (Ø 55,8). Vorher 508 mit altem Prompt 6× 68. Der Firmenblock kostet also nichts; der Prompt aus #82 senkt bei leerem Profil um ~13 Punkte (Ausbildung Fachinformatiker als fehlend, korrekt nicht Pflicht). Auswertung: Werkstatt (FORTSCHRITT.md). Jobs 508/510 archiviert lassen.
 - Nachweise seit 29.11. eingetragen (4 Einträge, alle als Zertifikat; die beiden IHK-Prüfungsabschlüsse gehören eher zur Art „Abschluss“, weil die KI Ausbildungen als `degree` meldet).
-- Folge-PR Textschnitt (wartet auf Go): Marker „Ähnliche … Jobs“ am Zeilenanfang (Jobs 485/509 „Ähnliche Ingenieur-Jobs“), Formular speichert nur die Entscheidung (NULL/0) statt die Schnittposition einzufrieren.
-- **PR 2 — Streuung senken und messbar machen** (danach): Kern ist der Score-Deckel `validateAndAdjustScore` (Varianten vorlegen, Thorsten entscheidet), Kategorie aus einer Regel, Temperatur niedrig (zweitrangig), `years_experience`-Fix im Prompt, Roh-/Endscore + Hashes speichern, `prompt_id` nicht mehr fest 1. Befunde aus #82: Remote-Präferenz kommt nie im Prompt an (liest `remote_preference`, App speichert `remote_work_preference` + Prozent), Skill-Kategorien alle „Uncategorized“ (Prompt gruppiert nach `skill.category`, Abfrage liefert `category_name`).
+- Abnahme #82 (Werkstatt): Job 491 bestanden (CTFL als Pflicht-Lücke). Mit eingetragenen Nachweisen Job 508 roh Ø 68,6. Job 328 5× 68: Kopf-Rauschen irrelevant, nur beobachten.
+- Folge-PR Textschnitt = #83 gemergt (29.11.).
+- **PR 2 in drei Teilen** (Entscheidung Thorsten + Architektur):
+  - **2a = #85 gemergt (30.11.)**, messbar machen. Messung 30.11., Profil eingefroren 06:40 MEZ (Gehalt 3.000–4.000 brutto/Monat): Job 508 fünfmal mit Temperatur 0 → roh 5× 68, Endscore 5× 50 (Deckel), Kategorie Modell „good“ → Regel „poor“; Prompt-Hash `7ee1ef4d27838af9` und Profil-Hash `6625e1b21638e2aa` in allen fünf Läufen gleich. Lücken-Listen schwanken weiter im Wortlaut (HTML/CSS mal eine, mal zwei Lücken, 4–6 Einträge). Vergleich am selben Morgen mit altem Code (Temperatur 1): roh 68/72/68/68/68, End 50/50/65/50/50.
+  - **2b** (wartet auf Go): Profil-Fehler im Prompt beheben: Remote aus `remote_work_preference` + Prozent statt `remote_preference`; Kategorien aus `category_name` (Priorität über Kategorienamen „Future Skills“/„Soft Skills“, `skill_type` ist leer); `years_experience` statt `years_of_experience`; Gehalt mit Einheit „brutto/Monat“ und Jahreswert; `desired_locations` als Liste statt JSON. Danach messen.
+  - **2c**: Score-Deckel Variante B. „Derselbe Skill“ vs. „verwandter Skill“ unterscheiden, Verwandtes sichtbar bewerten; bei Deckel Modell-Score und Obergrenze nebeneinander in der UI; Folge einer fehlenden Pflicht-Qualifikation für Score/Kategorie (Varianten vorlegen). Danach Kategorie-Grenzen 85/70/55 mit den neuen Endscores erneut prüfen (offener Punkt aus #85).
+- n8n Level 4 ist gewollt.
 - Abschluss: PR-Nummern an die Werkstatt melden (sie hakt FORTSCHRITT.md ab).
 - Bekannte Lücke aus #81: Rauschen am **Textanfang** (z. B. ~400 Zeichen XING-Navigation bei Job 328) wird nicht gekappt.
 
@@ -76,4 +85,4 @@ Gestapelte PRs: Nach Squash-Merge des Basis-PRs den Folge-Branch mit `git rebase
 
 ## Erledigt-Archiv (Kurzform)
 
-Dubletten-Feature + Härtung (#61/#62) inkl. Live-DB-Bereinigung. Skills-Re-Import mit Stable-ID (#60). CSV-Export (#63), Kleinigkeiten Charge 1 (#64), nanobot-Rückkanal (#65) inkl. Inbetriebnahme (Task Scheduler läuft täglich). Dual-URL (#66), Node 20 (#67), Contract-Tests (#68), Wrapper/`npm ci` (#69/#70), Quelle-Dropdown (#73), Truncation-Fix (#74), Job-ID sichtbar (#75), Archived-Ausschluss (#77), Bulk-Status + `outdated` (#79, #78), Ruleset aufgeräumt (11/2026), Kästchen-Tasten (#80), Textschnitt (#81, Merge ohne Bypass), Zertifikate (#82). Export-Task: Dublette gelöscht, Nachholen nach verpasstem Start aktiv, Cowork-Tasks gelöscht (11/2026). Export ist ein zustandsloser 90-Tage-Schnappschuss, ein verpasster Tag ist harmlos. Hach-Job 137 bewusst gelöscht.
+Dubletten-Feature + Härtung (#61/#62) inkl. Live-DB-Bereinigung. Skills-Re-Import mit Stable-ID (#60). CSV-Export (#63), Kleinigkeiten Charge 1 (#64), nanobot-Rückkanal (#65) inkl. Inbetriebnahme (Task Scheduler läuft täglich). Dual-URL (#66), Node 20 (#67), Contract-Tests (#68), Wrapper/`npm ci` (#69/#70), Quelle-Dropdown (#73), Truncation-Fix (#74), Job-ID sichtbar (#75), Archived-Ausschluss (#77), Bulk-Status + `outdated` (#79, #78), Ruleset aufgeräumt (11/2026), Kästchen-Tasten (#80), Textschnitt (#81, Merge ohne Bypass), Zertifikate (#82), Textschnitt-Folge (#83), Matching messbar (#85), Landing Page mit Mock-Screenshots (#86). Export-Task: Dublette gelöscht, Nachholen nach verpasstem Start aktiv, Cowork-Tasks gelöscht (11/2026). Export ist ein zustandsloser 90-Tage-Schnappschuss, ein verpasster Tag ist harmlos. Hach-Job 137 bewusst gelöscht.
