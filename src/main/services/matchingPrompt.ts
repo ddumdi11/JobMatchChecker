@@ -11,7 +11,7 @@
  */
 
 import { AiResponseTruncatedError, looksLikeTruncatedJson } from './aiTruncation';
-import type { MissingQualification, Qualification } from '../../shared/types';
+import type { MatchCategory, MissingQualification, Qualification } from '../../shared/types';
 
 /**
  * Obergrenzen für die Listen der Matching-Antwort. Gelten im Prompt UND als
@@ -31,7 +31,13 @@ export const MATCHING_LIMITS = {
  */
 export interface MatchingResult {
   matchScore: number;
-  matchCategory: 'perfect' | 'good' | 'needs_work' | 'poor';
+  matchCategory: MatchCategory;
+  /**
+   * Kategorie, die das Modell selbst genannt hat; null, wenn sie fehlt oder kein
+   * gültiger Wert ist. Nur vom Parser gesetzt, wird als model_category gespeichert
+   * (Score-Qualität, Teil 2a). Der Standard von matchCategory darf dort nicht landen.
+   */
+  modelCategory?: MatchCategory | null;
   strengths: string[];
   gaps: {
     missingSkills: Array<{
@@ -51,6 +57,8 @@ export interface MatchingResult {
   recommendations: string[];
   reasoning: string;
 }
+
+const MODEL_CATEGORIES: readonly unknown[] = ['perfect', 'good', 'needs_work', 'poor'] satisfies MatchCategory[];
 
 const STATUS_LABELS: Record<Qualification['status'], string> = {
   present: 'vorhanden',
@@ -72,17 +80,17 @@ export function formatQualificationsBlock(qualifications: readonly Qualification
 }
 
 /**
- * Build the matching prompt for AI-based job matching.
+ * Profilteil des Prompts (Standort, Skills, Zertifikate/Abschlüsse, Präferenzen).
+ * Eigene Funktion, damit sein Fingerabdruck (profile_hash) gespeichert werden kann:
+ * Ändert sich das Profil, ändert sich der Hash – Messreihen lassen sich so trennen.
  *
  * Datensparsamkeit: Vom Profil geht nur an den Anbieter, was das Matching braucht
- * (Standort, Skills, Zertifikate/Abschlüsse, Präferenzen) – kein Name, keine
- * E-Mail-Adresse, keine Telefonnummer.
+ * – kein Name, keine E-Mail-Adresse, keine Telefonnummer.
  */
-export function buildMatchingPrompt(
+export function buildProfileBlock(
   profile: any,
   skills: any[],
   preferences: any,
-  job: any,
   qualifications: readonly Qualification[] = []
 ): string {
   // Format skills by category
@@ -132,9 +140,7 @@ export function buildMatchingPrompt(
     })
     .join('\n\n');
 
-  return `Du bist ein Experte für Job-Matching. Analysiere, wie gut das folgende Jobprofil zum Kandidatenprofil passt.
-
-**Kandidaten-Profil:**
+  return `**Kandidaten-Profil:**
 Standort: ${profile.location || 'nicht angegeben'}
 
 **Skills (${skills.length} insgesamt):**
@@ -149,7 +155,22 @@ ${preferences ? `
 - Remote-Präferenz: ${preferences.remote_preference || 'Nicht angegeben'}
 ${preferences.desired_locations ? `- Wunschstandorte: ${preferences.desired_locations}` : ''}
 ${preferences.contract_types ? `- Vertragsarten: ${preferences.contract_types}` : ''}
-` : 'Keine Präferenzen angegeben'}
+` : 'Keine Präferenzen angegeben'}`;
+}
+
+/**
+ * Build the matching prompt for AI-based job matching.
+ */
+export function buildMatchingPrompt(
+  profile: any,
+  skills: any[],
+  preferences: any,
+  job: any,
+  qualifications: readonly Qualification[] = []
+): string {
+  return `Du bist ein Experte für Job-Matching. Analysiere, wie gut das folgende Jobprofil zum Kandidatenprofil passt.
+
+${buildProfileBlock(profile, skills, preferences, qualifications)}
 
 **Job-Angebot:**
 Titel: ${job.title}
@@ -341,6 +362,7 @@ export function parseMatchingResponse(text: string): MatchingResult {
   return {
     matchScore: Math.min(100, Math.max(0, parsed.match_score || 0)),
     matchCategory: parsed.match_category || 'needs_work',
+    modelCategory: MODEL_CATEGORIES.includes(parsed.match_category) ? parsed.match_category : null,
     strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
     gaps: {
       missingSkills: Array.isArray(parsed.gaps?.missing_skills)

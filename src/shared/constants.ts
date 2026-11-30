@@ -116,6 +116,13 @@ export const TIMEOUT_EXTRACTION_MS = 30_000;
  */
 export const MATCHING_MAX_TOKENS = 8000;
 
+/**
+ * Temperatur fürs Matching. 0 = möglichst gleiche Antwort bei gleichem Prompt
+ * (Score-Qualität, Teil 2a). Vorher nicht gesetzt → Voreinstellung des Anbieters (1,0).
+ * Wird je Ergebnis gespeichert (matching_results.temperature).
+ */
+export const MATCHING_TEMPERATURE = 0;
+
 export const DEFAULT_MATCHING_PROMPT = `You are an expert career advisor and job matching assistant.
 
 Analyze the following job offer and user profile to determine compatibility.

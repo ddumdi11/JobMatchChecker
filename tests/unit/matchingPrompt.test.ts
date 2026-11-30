@@ -91,9 +91,18 @@ describe('parseMatchingResponse – gültige Antworten', () => {
     const r = parseMatchingResponse(JSON.stringify(VALID));
     expect(r.matchScore).toBe(48);
     expect(r.matchCategory).toBe('poor');
+    expect(r.modelCategory).toBe('poor');
     expect(r.gaps.missingSkills).toEqual([{ skill: 'Kubernetes', requiredLevel: 7, currentLevel: 1, gap: 6 }]);
     expect(r.gaps.experienceGaps).toEqual([{ area: 'DevSecOps', requiredYears: 3, actualYears: 0 }]);
     expect(r.recommendations).toEqual(['Kubernetes-Grundlagen aufbauen.']);
+  });
+
+  it('Modell-Kategorie: fehlend oder ungültig → null, nicht der Standard (Review #85)', () => {
+    const { match_category: _omit, ...without } = VALID;
+    const missing = parseMatchingResponse(JSON.stringify(without));
+    expect(missing.matchCategory).toBe('needs_work');
+    expect(missing.modelCategory).toBeNull();
+    expect(parseMatchingResponse(JSON.stringify({ ...VALID, match_category: 'Good' })).modelCategory).toBeNull();
   });
 
   it('akzeptiert ```json-Zaun und Text drumherum', () => {
