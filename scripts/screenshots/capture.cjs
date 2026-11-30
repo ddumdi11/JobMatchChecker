@@ -35,7 +35,7 @@ function launchApp() {
     let buf = '';
     child.stderr.on('data', (d) => {
       buf += d;
-      const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
+      const m = buf.match(/DevTools listening on (ws:\/\/\S+)\r?\n/);
       if (m) resolve(m[1]);
     });
     child.on('exit', (code) => reject(new Error(`App beendet (Code ${code}), bevor DevTools bereit war`)));
