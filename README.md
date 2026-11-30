@@ -88,13 +88,15 @@ Vier Wege, Jobs hinzuzufügen:
 
 Nach dem Einfügen analysiert Claude AI den Text und extrahiert automatisch alle relevanten Felder:
 
-![AI-Analyse Ergebnis](docs/assets/jobhinzufuegen_ai_analyse.jpg)
+![Job-Detail mit extrahierten Feldern und Textschnitt-Hinweis](docs/assets/jobdetail.jpg)
 
 ### 4. Matching ausführen
 
 - **Einzeln**: Job öffnen, "Match Job" klicken
 - **Bulk**: Mehrere Jobs auswählen oder alle neuen matchen lassen
-- **Ergebnis**: Match-Score (0-100%), Stärken, Lücken, Empfehlungen
+- **Ergebnis**: Match-Score (0-100%), Stärken, Lücken, fehlende Nachweise, Empfehlungen
+
+<img src="docs/assets/matching.jpg" alt="Matching-Ergebnis" width="360">
 
 ### 5. Exportieren
 

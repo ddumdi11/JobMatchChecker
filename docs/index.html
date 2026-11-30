@@ -14,14 +14,14 @@
     <meta property="og:url" content="https://ddumdi11.github.io/JobMatchChecker/">
     <meta property="og:title" content="Job Match Checker – KI-gestützte Stellenanalyse, lokal und nachvollziehbar">
     <meta property="og:description" content="Stellenangebote erfassen, gegen das eigene Profil matchen und Lücken erkennen. Open-Source-Desktop-App mit Claude – deine Daten bleiben auf deinem Rechner.">
-    <meta property="og:image" content="https://ddumdi11.github.io/JobMatchChecker/assets/jobuebersicht.jpg">
-    <meta property="og:image:width" content="1258">
-    <meta property="og:image:height" content="790">
+    <meta property="og:image" content="https://ddumdi11.github.io/JobMatchChecker/assets/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="627">
     <meta property="og:image:alt" content="Job-Übersicht mit Match-Scores">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Job Match Checker – KI-gestützte Stellenanalyse, lokal und nachvollziehbar">
     <meta name="twitter:description" content="Stellenangebote erfassen, gegen das eigene Profil matchen und Lücken erkennen. Open Source, lokal, mit Claude.">
-    <meta name="twitter:image" content="https://ddumdi11.github.io/JobMatchChecker/assets/jobuebersicht.jpg">
+    <meta name="twitter:image" content="https://ddumdi11.github.io/JobMatchChecker/assets/og-image.jpg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
@@ -326,6 +326,10 @@
             max-width: 600px;
         }
 
+        .step-image.narrow { max-width: 340px; }
+
+        .step-image + .step-image { margin-top: 1rem; }
+
         .step-image img {
             width: 100%;
             height: auto;
@@ -456,7 +460,7 @@
                 </a>
             </div>
             <div class="hero-image">
-                <img src="assets/jobuebersicht.jpg" alt="Job Match Checker - Job-Übersicht mit Match-Scores">
+                <img src="assets/jobuebersicht.jpg" alt="Job Match Checker - Job-Übersicht mit Match-Scores (Beispieldaten)">
             </div>
         </section>
 
@@ -621,6 +625,9 @@
                             <div class="step-image">
                                 <img src="assets/skills.jpg" alt="Skills-Verwaltung">
                             </div>
+                            <div class="step-image">
+                                <img src="assets/zertifikate.jpg" alt="Zertifikate und Abschlüsse im Profil">
+                            </div>
                         </div>
                     </div>
                     <div class="workflow-step">
@@ -637,9 +644,9 @@
                         <div class="step-number">3</div>
                         <div class="step-content">
                             <h3>KI extrahiert die Felder</h3>
-                            <p>Claude AI analysiert den Text und füllt automatisch alle relevanten Felder aus: Titel, Firma, Standort, Remote-Anteil, Anforderungen und mehr.</p>
+                            <p>Claude AI analysiert den Text und füllt automatisch alle relevanten Felder aus: Titel, Firma, Standort, Remote-Anteil, Anforderungen und mehr. Rauschen am Textende wie „Ähnliche Jobs“ wird erkannt und abgeschnitten.</p>
                             <div class="step-image">
-                                <img src="assets/jobhinzufuegen_ai_analyse.jpg" alt="AI-Analyse">
+                                <img src="assets/jobdetail.jpg" alt="Job-Detail mit extrahierten Feldern und Textschnitt-Hinweis">
                             </div>
                         </div>
                     </div>
@@ -648,6 +655,9 @@
                         <div class="step-content">
                             <h3>Matching & Entscheidung</h3>
                             <p>Klicke auf "Match Job" und erhalte einen Score (0-100%), deine Stärken, vorhandene Lücken, fehlende Nachweise und konkrete Empfehlungen. Jeder Lauf bleibt in der Historie – datenbasierte Entscheidungen statt Bauchgefühl.</p>
+                            <div class="step-image narrow">
+                                <img src="assets/matching.jpg" alt="Matching-Ergebnis mit Stärken, Skill-Lücken und fehlendem Zertifikat">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -732,7 +742,7 @@
         <p>
             Job Match Checker – Open Source Desktop-App für KI-gestützte Stellenanalyse<br>
             <a href="https://github.com/ddumdi11/JobMatchChecker">GitHub</a> · MIT License · Built with ❤️ and a lot of Claude<br>
-            Stand: November 2026
+            Stand: November 2026 · Screenshots mit erfundenen Beispieldaten
         </p>
     </footer>
 </body>
