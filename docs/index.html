@@ -4,7 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Job Match Checker - KI-gestützte Stellenanalyse</title>
-    <meta name="description" content="Job Match Checker ist eine Desktop-App zur systematischen Analyse von Stellenangeboten. KI-Matching mit Claude, Gap-Analyse und Empfehlungen – alles lokal auf deinem Rechner.">
+    <meta name="description" content="Job Match Checker ist eine Desktop-App zur systematischen Analyse von Stellenangeboten. KI-Matching mit Claude, Gap-Analyse und Empfehlungen – nachvollziehbar, die Daten liegen lokal auf deinem Rechner.">
+    <link rel="canonical" href="https://ddumdi11.github.io/JobMatchChecker/">
+    <meta name="theme-color" content="#1976d2">
+    <!-- Vorschau beim Teilen (LinkedIn, Messenger): Bild braucht eine absolute URL -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="de_DE">
+    <meta property="og:site_name" content="Job Match Checker">
+    <meta property="og:url" content="https://ddumdi11.github.io/JobMatchChecker/">
+    <meta property="og:title" content="Job Match Checker – KI-gestützte Stellenanalyse, nachvollziehbar und lokal gespeichert">
+    <meta property="og:description" content="Stellenangebote erfassen, gegen das eigene Profil matchen und Lücken erkennen. Open-Source-Desktop-App mit Claude – deine Daten liegen lokal, an die KI geht nur, was für die Analyse nötig ist.">
+    <meta property="og:image" content="https://ddumdi11.github.io/JobMatchChecker/assets/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="627">
+    <meta property="og:image:alt" content="Job-Übersicht mit Match-Scores">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Job Match Checker – KI-gestützte Stellenanalyse, nachvollziehbar und lokal gespeichert">
+    <meta name="twitter:description" content="Stellenangebote erfassen, gegen das eigene Profil matchen und Lücken erkennen. Open Source, Daten lokal gespeichert, mit Claude.">
+    <meta name="twitter:image" content="https://ddumdi11.github.io/JobMatchChecker/assets/og-image.jpg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
@@ -242,6 +259,18 @@
             margin-bottom: 0.5rem;
         }
 
+        .badge-new {
+            display: inline-block;
+            margin-left: 0.5rem;
+            padding: 0.1rem 0.5rem;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+            font-size: 0.75rem;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+
         .feature-card p {
             color: var(--text-secondary);
         }
@@ -296,6 +325,10 @@
             border: 1px solid var(--border);
             max-width: 600px;
         }
+
+        .step-image.narrow { max-width: 340px; }
+
+        .step-image + .step-image { margin-top: 1rem; }
 
         .step-image img {
             width: 100%;
@@ -412,8 +445,8 @@
         <section class="hero">
             <h1>🎯 Job Match Checker</h1>
             <p class="subtitle">
-                Finde den perfekten Job – mit KI-Unterstützung.<br>
-                Stellenangebote erfassen, analysieren und matchen – alles lokal auf deinem Rechner.
+                Finde den passenden Job – mit KI-Unterstützung.<br>
+                Stellenangebote erfassen, analysieren und matchen – nachvollziehbar, deine Daten liegen lokal auf deinem Rechner.
             </p>
             <div class="cta-buttons">
                 <a href="https://github.com/ddumdi11/JobMatchChecker" class="btn btn-primary">
@@ -427,7 +460,7 @@
                 </a>
             </div>
             <div class="hero-image">
-                <img src="assets/jobuebersicht.jpg" alt="Job Match Checker - Job-Übersicht mit Match-Scores">
+                <img src="assets/jobuebersicht.jpg" alt="Job Match Checker - Job-Übersicht mit Match-Scores (Beispieldaten)">
             </div>
         </section>
 
@@ -451,8 +484,16 @@
                     <td>Gap-Analyse zeigt Lücken auf</td>
                 </tr>
                 <tr>
+                    <td>KI-Scores schwanken und schönen Lücken</td>
+                    <td>Score-Deckel bei großen Skill-Lücken, Temperatur 0, jeder Lauf mit Rohscore gespeichert</td>
+                </tr>
+                <tr>
+                    <td>KI erfindet Zertifikate</td>
+                    <td>Nachweise zählen nur, wenn sie im Profil stehen</td>
+                </tr>
+                <tr>
                     <td>Daten in der Cloud?</td>
-                    <td>100% lokal – deine Daten bleiben bei dir</td>
+                    <td>Lokal in SQLite – nur für die KI-Analyse geht der nötige Inhalt an den gewählten Anbieter</td>
                 </tr>
             </table>
         </section>
@@ -469,7 +510,29 @@
                         </svg>
                     </div>
                     <h3>AI-Matching</h3>
-                    <p>Stellenangebote gegen dein Profil matchen – mit Claude Sonnet 4.5. Einzeln oder als Bulk für viele Jobs gleichzeitig.</p>
+                    <p>Stellenangebote gegen dein Profil matchen – mit Claude Sonnet 4.5 oder über OpenRouter. Einzeln, als Auswahl oder als Bulk für viele Jobs gleichzeitig.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 3v18h18"/>
+                            <path d="M7 15l4-4 3 3 5-6"/>
+                        </svg>
+                    </div>
+                    <h3>Nachvollziehbarer Score <span class="badge-new">Neu</span></h3>
+                    <p>Große Skill-Lücken deckeln den Score, die Kategorie folgt einer festen Regel. Jeder Lauf speichert Rohscore, Endscore und Fingerabdrücke von Prompt und Profil – Schwankungen werden messbar.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="8" r="6"/>
+                            <path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/>
+                        </svg>
+                    </div>
+                    <h3>Zertifikate & Abschlüsse <span class="badge-new">Neu</span></h3>
+                    <p>Nachweise im Profil pflegen – vorhanden oder in Vorbereitung. Das Matching verwirft Stärken, die sich auf nicht belegte Zertifikate berufen, und zeigt fehlende Pflicht-Nachweise als Lücke.</p>
                 </div>
 
                 <div class="feature-card">
@@ -492,8 +555,8 @@
                             <path d="M9 15h6"/>
                         </svg>
                     </div>
-                    <h3>Flexibler Import</h3>
-                    <p>Jobs per Drag & Drop, Datei-Dialog (.md, .txt, .pdf), CSV-Bulk-Import oder Copy-Paste erfassen – die KI extrahiert alle Felder.</p>
+                    <h3>Import & Export</h3>
+                    <p>Jobs per Drag & Drop, Datei-Dialog (.md, .txt, .pdf), CSV-Bulk-Import oder Copy-Paste erfassen – die KI extrahiert alle Felder. Export einzeln oder als Bulk: PDF, Markdown, ZIP oder CSV mit Datumsbereich.</p>
                 </div>
 
                 <div class="feature-card">
@@ -504,20 +567,37 @@
                             <path d="M9 14l2 2 4-4"/>
                         </svg>
                     </div>
-                    <h3>Smart Merge</h3>
-                    <p>Automatische Duplikaterkennung beim CSV-Import. Side-by-Side-Vergleich mit intelligenter Merge-Logik.</p>
+                    <h3>Dubletten & Smart Merge</h3>
+                    <p>Duplikaterkennung beim CSV-Import und im Bestand – auch über verschiedene Quellen hinweg. Side-by-Side-Vergleich mit intelligenter Merge-Logik.</p>
                 </div>
 
                 <div class="feature-card">
                     <div class="feature-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                            <polyline points="7 10 12 15 17 10"/>
-                            <line x1="12" y1="15" x2="12" y2="3"/>
+                            <circle cx="6" cy="6" r="3"/>
+                            <circle cx="6" cy="18" r="3"/>
+                            <path d="M20 4L8.12 15.88"/>
+                            <path d="M14.47 14.48L20 20"/>
+                            <path d="M8.12 8.12L12 12"/>
                         </svg>
                     </div>
-                    <h3>Bulk-Export</h3>
-                    <p>Einzeln oder mehrere Jobs als PDF, Markdown oder ZIP (Markdown + JSON) exportieren. Perfekt für Dokumentation.</p>
+                    <h3>Saubere Stellentexte <span class="badge-new">Neu</span></h3>
+                    <p>Rauschen am Textende wie „Ähnliche Jobs“ wird vor Matching und Export abgeschnitten. Der Schnitt ist pro Job sichtbar und lässt sich abschalten.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M8 6h13"/>
+                            <path d="M8 12h13"/>
+                            <path d="M8 18h13"/>
+                            <path d="M3 6h.01"/>
+                            <path d="M3 12h.01"/>
+                            <path d="M3 18h.01"/>
+                        </svg>
+                    </div>
+                    <h3>Job-Verwaltung</h3>
+                    <p>Filter, Sortierung, Status-Workflow mit Bulk-Änderung, sichtbare Job-IDs und Tastaturkürzel. Quelle wird aus der URL automatisch erkannt.</p>
                 </div>
 
                 <div class="feature-card">
@@ -528,7 +608,7 @@
                         </svg>
                     </div>
                     <h3>Privacy First</h3>
-                    <p>Alle Daten lokal in SQLite. Kein Cloud-Sync, keine Registrierung. Deine Jobsuche bleibt privat.</p>
+                    <p>Alle Daten lokal in SQLite. Kein Cloud-Sync, keine Registrierung. Für Analyse und Matching gehen nur Stellentext und Profilangaben an den gewählten KI-Anbieter (Anthropic oder OpenRouter).</p>
                 </div>
             </div>
         </section>
@@ -541,9 +621,12 @@
                         <div class="step-number">1</div>
                         <div class="step-content">
                             <h3>Profil mit Skills anlegen</h3>
-                            <p>Pflege deine persönlichen Daten und Skills. Kategorisiert mit Levels, Erfahrungsjahren und Market Relevance. Import per CSV/JSON möglich.</p>
+                            <p>Pflege deine persönlichen Daten, Skills sowie Zertifikate und Abschlüsse. Skills kategorisiert mit Levels, Erfahrungsjahren und Market Relevance. Import per CSV/JSON möglich.</p>
                             <div class="step-image">
                                 <img src="assets/skills.jpg" alt="Skills-Verwaltung">
+                            </div>
+                            <div class="step-image">
+                                <img src="assets/zertifikate.jpg" alt="Zertifikate und Abschlüsse im Profil">
                             </div>
                         </div>
                     </div>
@@ -561,9 +644,9 @@
                         <div class="step-number">3</div>
                         <div class="step-content">
                             <h3>KI extrahiert die Felder</h3>
-                            <p>Claude AI analysiert den Text und füllt automatisch alle relevanten Felder aus: Titel, Firma, Standort, Remote-Anteil, Anforderungen und mehr.</p>
+                            <p>Claude AI analysiert den Text und füllt automatisch alle relevanten Felder aus: Titel, Firma, Standort, Remote-Anteil, Anforderungen und mehr. Rauschen am Textende wie „Ähnliche Jobs“ wird erkannt und abgeschnitten.</p>
                             <div class="step-image">
-                                <img src="assets/jobhinzufuegen_ai_analyse.jpg" alt="AI-Analyse">
+                                <img src="assets/jobdetail.jpg" alt="Job-Detail mit extrahierten Feldern und Textschnitt-Hinweis">
                             </div>
                         </div>
                     </div>
@@ -571,7 +654,10 @@
                         <div class="step-number">4</div>
                         <div class="step-content">
                             <h3>Matching & Entscheidung</h3>
-                            <p>Klicke auf "Match Job" und erhalte einen Score (0-100%), deine Stärken, vorhandene Lücken und konkrete Empfehlungen. Datenbasierte Entscheidungen statt Bauchgefühl.</p>
+                            <p>Klicke auf "Match Job" und erhalte einen Score (0-100%), deine Stärken, vorhandene Lücken, fehlende Nachweise und konkrete Empfehlungen. Jeder Lauf bleibt in der Historie – datenbasierte Entscheidungen statt Bauchgefühl.</p>
+                            <div class="step-image narrow">
+                                <img src="assets/matching.jpg" alt="Matching-Ergebnis mit Stärken, Skill-Lücken und fehlendem Zertifikat">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -609,7 +695,7 @@
                     <svg width="48" height="48" viewBox="0 0 24 24" fill="#CC6699">
                         <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
                     </svg>
-                    <span>Claude AI</span>
+                    <span>Claude · OpenRouter</span>
                 </div>
                 <div class="tech-item">
                     <svg width="48" height="48" viewBox="0 0 24 24" fill="#003B57">
@@ -645,8 +731,8 @@
 <span class="code-command">start.bat</span></code></pre>
                 </div>
                 <p style="color: var(--text-secondary); text-align: center;">
-                    <strong>Voraussetzungen:</strong> Node.js ≥ 18, npm ≥ 9<br>
-                    <strong>API Key:</strong> Claude API Key von <a href="https://console.anthropic.com" style="color: var(--primary);">console.anthropic.com</a> – beim ersten Start in den Einstellungen eingeben.
+                    <strong>Voraussetzungen:</strong> Node.js ≥ 20, npm ≥ 9<br>
+                    <strong>API Key:</strong> Claude API Key von <a href="https://console.anthropic.com" style="color: var(--primary);">console.anthropic.com</a> oder ein <a href="https://openrouter.ai" style="color: var(--primary);">OpenRouter</a>-Key – beim ersten Start in den Einstellungen eingeben.
                 </p>
             </div>
         </section>
@@ -655,7 +741,8 @@
     <footer>
         <p>
             Job Match Checker – Open Source Desktop-App für KI-gestützte Stellenanalyse<br>
-            <a href="https://github.com/ddumdi11/JobMatchChecker">GitHub</a> · MIT License · Built with ❤️ and a lot of Claude
+            <a href="https://github.com/ddumdi11/JobMatchChecker">GitHub</a> · MIT License · Built with ❤️ and a lot of Claude<br>
+            Stand: November 2026 · Screenshots mit erfundenen Beispieldaten
         </p>
     </footer>
 </body>
